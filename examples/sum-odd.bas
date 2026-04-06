@@ -1,0 +1,8 @@
+10 I = 1
+20 S = 0
+30 IF 10 < I 70
+40 S = S + I
+50 I = I + 2
+60 GOTO 30
+70 PRINT S
+80 STOP

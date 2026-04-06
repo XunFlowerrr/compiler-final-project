@@ -1,0 +1,6 @@
+10 A = 10
+20 IF A = 0 60
+30 PRINT A
+40 A = A - 1
+50 GOTO 20
+60 STOP

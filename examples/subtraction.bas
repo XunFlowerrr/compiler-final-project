@@ -1,0 +1,7 @@
+10 A = 1
+20 B = A - 1
+30 C = B - 1
+40 PRINT A
+50 PRINT B
+60 PRINT C
+70 STOP

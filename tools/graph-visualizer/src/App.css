@@ -1,0 +1,282 @@
+/* ==========================================================================
+   Layout
+   ========================================================================== */
+.app-layout {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  font-family: var(--sans);
+}
+
+/* ==========================================================================
+   Sidebar
+   ========================================================================== */
+.sidebar {
+  width: 300px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 16px;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.sidebar__title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-h);
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+
+.sidebar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.theme-toggle {
+  flex-shrink: 0;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  line-height: 1;
+  padding: 0;
+}
+
+.theme-toggle:hover {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+}
+
+.sidebar__hint {
+  font-size: 13px;
+  color: var(--text);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.sidebar__hint code {
+  display: block;
+  margin-top: 4px;
+  padding: 6px 8px;
+  background: var(--code-bg);
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--accent);
+  word-break: break-all;
+}
+
+.sidebar__textarea {
+  flex: 1;
+  min-height: 200px;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--code-bg);
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.sidebar__textarea:focus {
+  border-color: var(--accent);
+}
+
+.sidebar__error {
+  font-size: 12px;
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 0;
+}
+
+.sidebar__btn {
+  padding: 10px 0;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.sidebar__btn:hover {
+  opacity: 0.85;
+}
+
+.sidebar__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sidebar__export {
+  display: flex;
+  gap: 8px;
+}
+
+.sidebar__btn--export {
+  flex: 1;
+  background: transparent;
+  color: var(--accent);
+  border: 1.5px solid var(--accent-border);
+  padding: 8px 0;
+}
+
+.sidebar__btn--export:hover:not(:disabled) {
+  background: var(--accent-bg);
+  opacity: 1;
+}
+
+/* Legend */
+.sidebar__legend {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 4px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.legend-dot--internal  { background: var(--accent-bg); border: 1.5px solid var(--accent-border); }
+.legend-dot--leaf      { background: rgba(34,197,94,0.15); border: 1.5px solid rgba(34,197,94,0.5); }
+.legend-dot--syntactic { background: rgba(156,163,175,0.15); border: 1.5px solid rgba(156,163,175,0.4); }
+.legend-dot--epsilon   { background: rgba(251,191,36,0.15); border: 1.5px dashed rgba(251,191,36,0.6); }
+
+/* ==========================================================================
+   Canvas
+   ========================================================================== */
+.canvas {
+  flex: 1;
+  position: relative;
+  background: var(--bg);
+}
+
+/* ReactFlow overrides */
+.react-flow__background {
+  background: var(--bg);
+}
+
+/* Let each node wrapper shrink-wrap its content */
+.react-flow__node {
+  width: auto !important;
+}
+
+/* ==========================================================================
+   Custom nodes
+   ========================================================================== */
+.rf-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  min-width: 80px;
+  width: max-content;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  gap: 2px;
+  box-sizing: border-box;
+}
+
+/* Internal — purple tinted */
+.rf-node--internal {
+  background: var(--accent-bg);
+  border: 1.5px solid var(--accent-border);
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+/* Leaf with B-code — green tinted */
+.rf-node--leaf {
+  background: rgba(34, 197, 94, 0.1);
+  border: 1.5px solid rgba(34, 197, 94, 0.45);
+  color: var(--text-h);
+}
+
+/* Syntactic leaf — grey */
+.rf-node--syntactic {
+  background: rgba(156, 163, 175, 0.1);
+  border: 1.5px solid rgba(156, 163, 175, 0.35);
+  color: var(--text);
+}
+
+/* Epsilon — amber dashed */
+.rf-node--epsilon {
+  background: rgba(251, 191, 36, 0.1);
+  border: 1.5px dashed rgba(251, 191, 36, 0.6);
+  color: #b45309;
+  font-style: italic;
+}
+
+.rf-node__label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rf-node__sublabel {
+  font-size: 10px;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+.rf-node__token-kind {
+  font-size: 10px;
+  opacity: 0.65;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.rf-node__token-value {
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.rf-node__bcode {
+  font-size: 10px;
+  color: #16a34a;
+  margin-top: 1px;
+  white-space: nowrap;
+}

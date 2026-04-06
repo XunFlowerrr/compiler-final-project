@@ -1,0 +1,8 @@
+10 A = 1
+20 P = 1
+30 IF 5 < A 70
+40 P = P + P
+50 A = A + 1
+60 GOTO 30
+70 PRINT P
+80 STOP

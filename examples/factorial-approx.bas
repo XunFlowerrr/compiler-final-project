@@ -1,0 +1,8 @@
+10 N = 5
+20 F = 1
+30 IF N = 0 70
+40 F = F + F
+50 N = N - 1
+60 GOTO 30
+70 PRINT F
+80 STOP
