@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 
 import { useRef, useState } from "react";
-import { toSvg } from "html-to-image";
+import { toPng, toSvg } from "html-to-image";
 
 function DocSection({
   title,
@@ -16,26 +16,33 @@ function DocSection({
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<"png" | "svg" | null>(null);
 
-  async function handleExport() {
+  const filter = (node: Node) =>
+    !(
+      node instanceof Element &&
+      node.classList.contains("docs-section__export-group")
+    );
+
+  async function handleExport(fmt: "png" | "svg") {
     if (!ref.current) return;
-    setExporting(true);
+    setExporting(fmt);
     try {
-      const url = await toSvg(ref.current, {
-        cacheBust: true,
-        filter: (node) =>
-          !(
-            node instanceof Element &&
-            node.classList.contains("docs-section__export-btn")
-          ),
-      });
+      const url =
+        fmt === "svg"
+          ? await toSvg(ref.current, { cacheBust: true, filter })
+          : await toPng(ref.current, {
+              cacheBust: true,
+              filter,
+              pixelRatio: 2,
+            });
       const a = document.createElement("a");
       a.href = url;
-      a.download = filename;
+      a.download =
+        fmt === "svg" ? filename : filename.replace(/\.svg$/, ".png");
       a.click();
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   }
 
@@ -44,18 +51,87 @@ function DocSection({
       <div ref={ref} className="docs-section__capture">
         <div className="docs-section__header">
           <h2 className="docs-section__title">{title}</h2>
-          <button
-            className="docs-section__export-btn"
-            onClick={handleExport}
-            disabled={exporting}
-            title={`Export "${title}" as SVG`}
-          >
-            {exporting ? "…" : "↓ SVG"}
-          </button>
+          <div className="docs-section__export-group">
+            <button
+              className="docs-section__export-btn"
+              onClick={() => handleExport("svg")}
+              disabled={exporting !== null}
+              title={`Export "${title}" as SVG`}
+            >
+              {exporting === "svg" ? "…" : "↓ SVG"}
+            </button>
+            <button
+              className="docs-section__export-btn docs-section__export-btn--png"
+              onClick={() => handleExport("png")}
+              disabled={exporting !== null}
+              title={`Export "${title}" as PNG`}
+            >
+              {exporting === "png" ? "…" : "↓ PNG"}
+            </button>
+          </div>
         </div>
         <div className="docs-section__body">{children}</div>
       </div>
     </section>
+  );
+}
+
+// Wraps any content chunk (table, grammar-block, card…) with its own
+// SVG + PNG export buttons below it. The export captures only the
+// content div (ref), not the buttons.
+function ExportableItem({
+  filename,
+  children,
+}: {
+  filename: string;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [exporting, setExporting] = useState<"png" | "svg" | null>(null);
+
+  async function handleExport(fmt: "png" | "svg") {
+    if (!ref.current) return;
+    setExporting(fmt);
+    try {
+      const url =
+        fmt === "svg"
+          ? await toSvg(ref.current, { cacheBust: true })
+          : await toPng(ref.current, { cacheBust: true, pixelRatio: 2 });
+      const a = document.createElement("a");
+      a.href = url;
+      a.download =
+        fmt === "svg" ? filename : filename.replace(/\.svg$/, ".png");
+      a.click();
+    } finally {
+      setExporting(null);
+    }
+  }
+
+  return (
+    <div className="exportable-item">
+      <div ref={ref} className="exportable-item__content">
+        {children}
+      </div>
+      <div className="export-bar">
+        <span className="export-bar__label">Export</span>
+        <button
+          className="export-bar__btn"
+          onClick={() => handleExport("svg")}
+          disabled={exporting !== null}
+          title="Export as SVG"
+        >
+          {exporting === "svg" ? "…" : "↓ SVG"}
+        </button>
+        <button
+          className="export-bar__btn export-bar__btn--png"
+          onClick={() => handleExport("png")}
+          disabled={exporting !== null}
+          title="Export as PNG"
+        >
+          {exporting === "png" ? "…" : "↓ PNG"}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -72,83 +148,86 @@ export default function Docs() {
         {/* Language description */}
         <h3 className="docs-sub">Language Description</h3>
         <p className="docs-note">
-          A <strong>Retro Basic</strong> program is a sequence of numbered
-          lines. Each line starts with a <code>LINE_NUM</code> (1–1000) followed
-          by exactly one statement.
+          โปรแกรม <strong>Retro Basic</strong> ประกอบด้วยบรรทัดที่มีหมายเลขกำกับ
+          แต่ละบรรทัดเริ่มต้นด้วย <code>LINE_NUM</code> (1–1000) ตามด้วย
+          statement หนึ่งรายการ
         </p>
-        <table
-          className="docs-table docs-table--striped"
-          style={{ marginTop: 4 }}
-        >
-          <thead>
-            <tr>
-              <th>Statement</th>
-              <th>Syntax</th>
-              <th>Description</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>
-                <strong>Assignment</strong>
-              </td>
-              <td>
-                <code>id = expr</code>
-              </td>
-              <td>
-                Assigns an expression to a variable.
-                <code>id</code> is a single uppercase letter A–Z.
-                <code>expr</code> is <code>id</code>, <code>const</code>, or{" "}
-                <code>id&nbsp;±&nbsp;const</code>.
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <strong>IF</strong>
-              </td>
-              <td>
-                <code>IF cond line_num</code>
-              </td>
-              <td>
-                Conditional jump. <code>cond</code> is{" "}
-                <code>term&nbsp;op&nbsp;term</code>
-                where <code>op</code> is <code>&lt;</code> or <code>=</code>.
-                Jumps to <code>line_num</code> when the condition is{" "}
-                <strong>false</strong>.
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <strong>PRINT</strong>
-              </td>
-              <td>
-                <code>PRINT id</code>
-              </td>
-              <td>Prints the current value of a variable.</td>
-            </tr>
-            <tr>
-              <td>
-                <strong>GOTO</strong>
-              </td>
-              <td>
-                <code>GOTO line_num</code>
-              </td>
-              <td>Unconditional jump to the given line number.</td>
-            </tr>
-            <tr>
-              <td>
-                <strong>STOP</strong>
-              </td>
-              <td>
-                <code>STOP</code>
-              </td>
-              <td>Terminates the program.</td>
-            </tr>
-          </tbody>
-        </table>
+        <ExportableItem filename="statement-table.svg">
+          <table
+            className="docs-table docs-table--striped"
+            style={{ marginTop: 4 }}
+          >
+            <thead>
+              <tr>
+                <th>Statement</th>
+                <th>Syntax</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <strong>Assignment</strong>
+                </td>
+                <td>
+                  <code>id = expr</code>
+                </td>
+                <td>
+                  กำหนดค่า expression ให้กับตัวแปร
+                  <code>id</code> คืออักษรตัวพิมพ์ใหญ่ A–Z หนึ่งตัว
+                  <code>expr</code> คือ <code>id</code>, <code>const</code> หรือ{" "}
+                  <code>id&nbsp;±&nbsp;const</code>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>IF</strong>
+                </td>
+                <td>
+                  <code>IF cond line_num</code>
+                </td>
+                <td>
+                  การกระโดดแบบมีเงื่อนไข <code>cond</code> คือ{" "}
+                  <code>term&nbsp;op&nbsp;term</code>
+                  โดยที่ <code>op</code> คือ <code>&lt;</code> หรือ{" "}
+                  <code>=</code>
+                  กระโดดไปที่ <code>line_num</code> เมื่อเงื่อนไขเป็น{" "}
+                  <strong>false</strong>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>PRINT</strong>
+                </td>
+                <td>
+                  <code>PRINT id</code>
+                </td>
+                <td>แสดงค่าปัจจุบันของตัวแปร</td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>GOTO</strong>
+                </td>
+                <td>
+                  <code>GOTO line_num</code>
+                </td>
+                <td>กระโดดไปยังหมายเลขบรรทัดที่กำหนดโดยไม่มีเงื่อนไข</td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>STOP</strong>
+                </td>
+                <td>
+                  <code>STOP</code>
+                </td>
+                <td>สิ้นสุดการทำงานของโปรแกรม</td>
+              </tr>
+            </tbody>
+          </table>
+        </ExportableItem>
         <p className="docs-note" style={{ marginTop: 6 }}>
-          <strong>Constants</strong> are integers 0–100. &nbsp;
-          <strong>Line numbers</strong> are integers 1–1000.
+          <strong>Constants</strong> คือจำนวนเต็ม 0–100 &nbsp;
+          <strong>Line numbers</strong> คือจำนวนเต็ม 1–1000
         </p>
 
         {/* Examples — 2-column */}
@@ -156,24 +235,27 @@ export default function Docs() {
           Example Programs
         </h3>
         <div className="example-grid">
-          <div className="example-card">
-            <div className="example-card__title">Print 1 to 10</div>
-            <pre className="example-card__code">{`10 A = 1
+          <ExportableItem filename="example-print1to10.svg">
+            <div className="example-card">
+              <div className="example-card__title">Print 1 to 10</div>
+              <pre className="example-card__code">{`10 A = 1
 20 IF 10 < A 60
 30 PRINT A
 40 A = A + 1
 50 GOTO 20
 60 STOP`}</pre>
-            <p className="example-card__desc">
-              Initialise <code>A = 1</code>. Loop: if <code>A &gt; 10</code>{" "}
-              (i.e. <code>10 &lt; A</code> is true), jump past STOP — otherwise
-              print <code>A</code>, increment, and repeat.
-            </p>
-          </div>
+              <p className="example-card__desc">
+                กำหนด <code>A = 1</code> วนซ้ำ: ถ้า <code>A &gt; 10</code>{" "}
+                (กล่าวคือ <code>10 &lt; A</code> เป็นจริง) ให้กระโดดข้าม STOP —
+                มิฉะนั้นพิมพ์ <code>A</code> เพิ่มค่า และวนซ้ำ
+              </p>
+            </div>
+          </ExportableItem>
 
-          <div className="example-card">
-            <div className="example-card__title">Sum 1 to 10</div>
-            <pre className="example-card__code">{`10 A = 1
+          <ExportableItem filename="example-sum1to10.svg">
+            <div className="example-card">
+              <div className="example-card__title">Sum 1 to 10</div>
+              <pre className="example-card__code">{`10 A = 1
 20 S = 0
 30 IF 10 < A 70
 40 S = S + A
@@ -181,11 +263,12 @@ export default function Docs() {
 60 GOTO 30
 70 PRINT S
 80 STOP`}</pre>
-            <p className="example-card__desc">
-              Accumulate <code>S</code> while <code>A ≤ 10</code>. When the loop
-              exits, print the sum (55) and stop.
-            </p>
-          </div>
+              <p className="example-card__desc">
+                สะสมค่า <code>S</code> ในขณะที่ <code>A ≤ 10</code> เมื่อออกจาก
+                loop พิมพ์ผลรวม (55) และหยุด
+              </p>
+            </div>
+          </ExportableItem>
         </div>
       </DocSection>
 
@@ -197,52 +280,54 @@ export default function Docs() {
         filename="original-grammar.svg"
       >
         <p className="docs-note">
-          The naive grammar has two rules that prevent LL(1) parsing.
-          Highlighted rules must be rewritten before the grammar can be parsed
-          top-down without backtracking.
+          Grammar ดั้งเดิมมีสองกฎที่ขัดขวางการทำ LL(1) parsing
+          กฎที่เน้นไว้ต้องเขียนใหม่ก่อนที่จะสามารถ parse แบบ top-down
+          โดยไม่ต้องทำ backtracking
         </p>
-        <div className="grammar-block">
-          <GrammarGroup label="program" badge="⚠ needs left factoring">
-            <GrammarProd lhs="program" rhs={["line", "program"]} />
-            <GrammarProd lhs="" rhs={["line"]} />
-          </GrammarGroup>
-          <GrammarGroup label="line">
-            <GrammarProd lhs="line" rhs={["LINE_NUM", "statement"]} />
-          </GrammarGroup>
-          <GrammarGroup label="statement">
-            <GrammarProd lhs="statement" rhs={["assignment"]} />
-            <GrammarProd lhs="" rhs={["if_stmt"]} />
-            <GrammarProd lhs="" rhs={["print_stmt"]} />
-            <GrammarProd lhs="" rhs={["goto_stmt"]} />
-            <GrammarProd lhs="" rhs={["stop_stmt"]} />
-          </GrammarGroup>
-          <GrammarGroup label="assignment">
-            <GrammarProd lhs="assignment" rhs={["ID", "=", "expr"]} />
-          </GrammarGroup>
-          <GrammarGroup label="expr" badge="⚠ left recursive">
-            <GrammarProd lhs="expr" rhs={["expr", "addop", "term"]} />
-            <GrammarProd lhs="" rhs={["term"]} />
-          </GrammarGroup>
-          <GrammarGroup label="addop">
-            <GrammarProd lhs="addop" rhs={["+"]} isTerminal />
-            <GrammarProd lhs="" rhs={["−"]} isTerminal />
-          </GrammarGroup>
-          <GrammarGroup label="term">
-            <GrammarProd lhs="term" rhs={["ID"]} isTerminal />
-            <GrammarProd lhs="" rhs={["CONST"]} isTerminal />
-          </GrammarGroup>
-          <GrammarGroup label="if_stmt / cond / cmpop">
-            <GrammarProd lhs="if_stmt" rhs={["IF", "cond", "CONST"]} />
-            <GrammarProd lhs="cond" rhs={["term", "cmpop", "term"]} />
-            <GrammarProd lhs="cmpop" rhs={["<"]} isTerminal />
-            <GrammarProd lhs="" rhs={["="]} isTerminal />
-          </GrammarGroup>
-          <GrammarGroup label="print / goto / stop">
-            <GrammarProd lhs="print_stmt" rhs={["PRINT", "ID"]} />
-            <GrammarProd lhs="goto_stmt" rhs={["GOTO", "CONST"]} />
-            <GrammarProd lhs="stop_stmt" rhs={["STOP"]} isTerminal />
-          </GrammarGroup>
-        </div>
+        <ExportableItem filename="original-grammar-block.svg">
+          <div className="grammar-block">
+            <GrammarGroup label="program" badge="⚠ ต้องทำ left factoring">
+              <GrammarProd lhs="program" rhs={["line", "program"]} />
+              <GrammarProd lhs="" rhs={["line"]} />
+            </GrammarGroup>
+            <GrammarGroup label="line">
+              <GrammarProd lhs="line" rhs={["LINE_NUM", "statement"]} />
+            </GrammarGroup>
+            <GrammarGroup label="statement">
+              <GrammarProd lhs="statement" rhs={["assignment"]} />
+              <GrammarProd lhs="" rhs={["if_stmt"]} />
+              <GrammarProd lhs="" rhs={["print_stmt"]} />
+              <GrammarProd lhs="" rhs={["goto_stmt"]} />
+              <GrammarProd lhs="" rhs={["stop_stmt"]} />
+            </GrammarGroup>
+            <GrammarGroup label="assignment">
+              <GrammarProd lhs="assignment" rhs={["ID", "=", "expr"]} />
+            </GrammarGroup>
+            <GrammarGroup label="expr" badge="⚠ มี left recursion">
+              <GrammarProd lhs="expr" rhs={["expr", "addop", "term"]} />
+              <GrammarProd lhs="" rhs={["term"]} />
+            </GrammarGroup>
+            <GrammarGroup label="addop">
+              <GrammarProd lhs="addop" rhs={["+"]} isTerminal />
+              <GrammarProd lhs="" rhs={["−"]} isTerminal />
+            </GrammarGroup>
+            <GrammarGroup label="term">
+              <GrammarProd lhs="term" rhs={["ID"]} isTerminal />
+              <GrammarProd lhs="" rhs={["CONST"]} isTerminal />
+            </GrammarGroup>
+            <GrammarGroup label="if_stmt / cond / cmpop">
+              <GrammarProd lhs="if_stmt" rhs={["IF", "cond", "CONST"]} />
+              <GrammarProd lhs="cond" rhs={["term", "cmpop", "term"]} />
+              <GrammarProd lhs="cmpop" rhs={["<"]} isTerminal />
+              <GrammarProd lhs="" rhs={["="]} isTerminal />
+            </GrammarGroup>
+            <GrammarGroup label="print / goto / stop">
+              <GrammarProd lhs="print_stmt" rhs={["PRINT", "ID"]} />
+              <GrammarProd lhs="goto_stmt" rhs={["GOTO", "CONST"]} />
+              <GrammarProd lhs="stop_stmt" rhs={["STOP"]} isTerminal />
+            </GrammarGroup>
+          </div>
+        </ExportableItem>
       </DocSection>
 
       {/* ------------------------------------------------------------------ */}
@@ -253,61 +338,65 @@ export default function Docs() {
         filename="grammar-transformations.svg"
       >
         <p className="docs-note">
-          Two systematic rewrites produce an equivalent LL(1) grammar with no
-          left recursion and no common prefixes among alternatives.
+          การเขียนใหม่อย่างเป็นระบบสองขั้นตอนให้ grammar ที่เทียบเท่าแบบ LL(1)
+          โดยไม่มี left recursion และไม่มี prefix ร่วมระหว่าง alternative
         </p>
 
         {/* --- Transformation 1: Left Factoring ----------------------------- */}
-        <TransformBlock
-          tag="Left Factoring"
-          note="program → line program | line — both alternatives share the prefix 'line'"
-          before={
-            <GrammarGroup label="program">
-              <GrammarProd lhs="program" rhs={["line", "program"]} />
-              <GrammarProd lhs="" rhs={["line"]} />
-            </GrammarGroup>
-          }
-          after={
-            <>
+        <ExportableItem filename="left-factoring.svg">
+          <TransformBlock
+            tag="Left Factoring"
+            note="program → line program | line — ทั้งสอง alternative มี prefix ร่วมคือ 'line'"
+            before={
               <GrammarGroup label="program">
-                <GrammarProd lhs="program" rhs={["line", "more"]} />
+                <GrammarProd lhs="program" rhs={["line", "program"]} />
+                <GrammarProd lhs="" rhs={["line"]} />
               </GrammarGroup>
-              <GrammarGroup label="more">
-                <GrammarProd lhs="more" rhs={["line", "more"]} />
-                <GrammarProd lhs="" rhs={["ε"]} isEps />
-              </GrammarGroup>
-            </>
-          }
-        />
+            }
+            after={
+              <>
+                <GrammarGroup label="program">
+                  <GrammarProd lhs="program" rhs={["line", "more"]} />
+                </GrammarGroup>
+                <GrammarGroup label="more">
+                  <GrammarProd lhs="more" rhs={["line", "more"]} />
+                  <GrammarProd lhs="" rhs={["ε"]} isEps />
+                </GrammarGroup>
+              </>
+            }
+          />
+        </ExportableItem>
 
         {/* --- Transformation 2: Left Recursion Elimination ----------------- */}
-        <TransformBlock
-          tag="Left Recursion Elimination"
-          note="expr → expr addop term | term — expr appears as the leftmost symbol in its own production"
-          before={
-            <GrammarGroup label="expr">
-              <GrammarProd lhs="expr" rhs={["expr", "addop", "term"]} />
-              <GrammarProd lhs="" rhs={["term"]} />
-            </GrammarGroup>
-          }
-          after={
-            <>
+        <ExportableItem filename="left-recursion.svg">
+          <TransformBlock
+            tag="Left Recursion Elimination"
+            note="expr → expr addop term | term — expr ปรากฏเป็น symbol ซ้ายสุดใน production ของตัวเอง"
+            before={
               <GrammarGroup label="expr">
-                <GrammarProd lhs="expr" rhs={["term", "expr′"]} />
+                <GrammarProd lhs="expr" rhs={["expr", "addop", "term"]} />
+                <GrammarProd lhs="" rhs={["term"]} />
               </GrammarGroup>
-              <GrammarGroup label="expr′">
-                <GrammarProd lhs="expr′" rhs={["addop", "term"]} />
-                <GrammarProd lhs="" rhs={["ε"]} isEps />
-              </GrammarGroup>
-            </>
-          }
-        />
+            }
+            after={
+              <>
+                <GrammarGroup label="expr">
+                  <GrammarProd lhs="expr" rhs={["term", "expr′"]} />
+                </GrammarGroup>
+                <GrammarGroup label="expr′">
+                  <GrammarProd lhs="expr′" rhs={["addop", "term"]} />
+                  <GrammarProd lhs="" rhs={["ε"]} isEps />
+                </GrammarGroup>
+              </>
+            }
+          />
+        </ExportableItem>
 
         <p className="docs-note" style={{ marginTop: 4 }}>
-          <strong>Note:</strong> For Retro Basic, expressions allow at most one
-          binary operator (e.g. <code>A = B + C</code>), so <code>expr′</code>{" "}
-          does not need to recurse on itself. The resulting grammar is LL(1) —
-          see the next section for the complete final form.
+          <strong>หมายเหตุ:</strong> สำหรับ Retro Basic, expression อนุญาตให้มี
+          binary operator ได้สูงสุดหนึ่งตัว (เช่น <code>A = B + C</code>)
+          ดังนั้น <code>expr′</code> ไม่จำเป็นต้อง recurse กลับมาหาตัวเอง
+          grammar ที่ได้คือ LL(1) — ดูส่วนถัดไปสำหรับรูปแบบสุดท้ายที่สมบูรณ์
         </p>
       </DocSection>
 
@@ -317,135 +406,143 @@ export default function Docs() {
       <DocSection title="Grammar (LL(1)) — Final" filename="grammar-ll1.svg">
         {/* Token domains */}
         <h3 className="docs-sub">Token Domains</h3>
-        <table className="docs-table">
-          <thead>
-            <tr>
-              <th>Token</th>
-              <th>Meaning</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>
-                <code>LINE_NUM</code>
-              </td>
-              <td>Integer 1–1000, first token of a source line</td>
-            </tr>
-            <tr>
-              <td>
-                <code>ID</code>
-              </td>
-              <td>Single uppercase letter A–Z (variable)</td>
-            </tr>
-            <tr>
-              <td>
-                <code>CONST</code>
-              </td>
-              <td>Integer 0–100, or an inline jump-target</td>
-            </tr>
-          </tbody>
-        </table>
+        <ExportableItem filename="token-domains-table.svg">
+          <table className="docs-table">
+            <thead>
+              <tr>
+                <th>Token</th>
+                <th>Meaning</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <code>LINE_NUM</code>
+                </td>
+                <td>จำนวนเต็ม 1–1000, token แรกของแต่ละบรรทัดในโปรแกรม</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>ID</code>
+                </td>
+                <td>อักษรตัวพิมพ์ใหญ่ A–Z หนึ่งตัว (ตัวแปร)</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>CONST</code>
+                </td>
+                <td>จำนวนเต็ม 0–100 หรือ jump target แบบ inline</td>
+              </tr>
+            </tbody>
+          </table>
+        </ExportableItem>
 
         {/* Productions */}
         <h3 className="docs-sub">Productions</h3>
-        <div className="grammar-block">
-          <GrammarGroup label="program">
-            <GrammarProd lhs="program" rhs={["line", "more"]} />
-          </GrammarGroup>
-          <GrammarGroup label="more">
-            <GrammarProd lhs="more" rhs={["line", "more"]} />
-            <GrammarProd lhs="" rhs={["ε"]} isEps />
-          </GrammarGroup>
-          <GrammarGroup label="line">
-            <GrammarProd lhs="line" rhs={["LINE_NUM", "statement"]} />
-          </GrammarGroup>
-          <GrammarGroup label="statement">
-            <GrammarProd lhs="statement" rhs={["assignment"]} />
-            <GrammarProd lhs="" rhs={["if_stmt"]} />
-            <GrammarProd lhs="" rhs={["print_stmt"]} />
-            <GrammarProd lhs="" rhs={["goto_stmt"]} />
-            <GrammarProd lhs="" rhs={["stop_stmt"]} />
-          </GrammarGroup>
-          <GrammarGroup label="assignment">
-            <GrammarProd lhs="assignment" rhs={["ID", "=", "expr"]} />
-          </GrammarGroup>
-          <GrammarGroup label="expr / expr'">
-            <GrammarProd lhs="expr" rhs={["term", "expr′"]} />
-            <GrammarProd lhs="expr′" rhs={["addop", "term"]} />
-            <GrammarProd lhs="" rhs={["ε"]} isEps />
-          </GrammarGroup>
-          <GrammarGroup label="addop / term">
-            <GrammarProd lhs="addop" rhs={["+"]} isTerminal />
-            <GrammarProd lhs="" rhs={["−"]} isTerminal />
-            <GrammarProd lhs="term" rhs={["ID"]} isTerminal />
-            <GrammarProd lhs="" rhs={["CONST"]} isTerminal />
-          </GrammarGroup>
-          <GrammarGroup label="if_stmt / cond / cmpop">
-            <GrammarProd lhs="if_stmt" rhs={["IF", "cond", "CONST"]} />
-            <GrammarProd lhs="cond" rhs={["term", "cmpop", "term"]} />
-            <GrammarProd lhs="cmpop" rhs={["<"]} isTerminal />
-            <GrammarProd lhs="" rhs={["="]} isTerminal />
-          </GrammarGroup>
-          <GrammarGroup label="print / goto / stop">
-            <GrammarProd lhs="print_stmt" rhs={["PRINT", "ID"]} />
-            <GrammarProd lhs="goto_stmt" rhs={["GOTO", "CONST"]} />
-            <GrammarProd lhs="stop_stmt" rhs={["STOP"]} isTerminal />
-          </GrammarGroup>
-        </div>
+        <ExportableItem filename="productions-block.svg">
+          <div className="grammar-block">
+            <GrammarGroup label="program">
+              <GrammarProd lhs="program" rhs={["line", "more"]} />
+            </GrammarGroup>
+            <GrammarGroup label="more">
+              <GrammarProd lhs="more" rhs={["line", "more"]} />
+              <GrammarProd lhs="" rhs={["ε"]} isEps />
+            </GrammarGroup>
+            <GrammarGroup label="line">
+              <GrammarProd lhs="line" rhs={["LINE_NUM", "statement"]} />
+            </GrammarGroup>
+            <GrammarGroup label="statement">
+              <GrammarProd lhs="statement" rhs={["assignment"]} />
+              <GrammarProd lhs="" rhs={["if_stmt"]} />
+              <GrammarProd lhs="" rhs={["print_stmt"]} />
+              <GrammarProd lhs="" rhs={["goto_stmt"]} />
+              <GrammarProd lhs="" rhs={["stop_stmt"]} />
+            </GrammarGroup>
+            <GrammarGroup label="assignment">
+              <GrammarProd lhs="assignment" rhs={["ID", "=", "expr"]} />
+            </GrammarGroup>
+            <GrammarGroup label="expr / expr'">
+              <GrammarProd lhs="expr" rhs={["term", "expr′"]} />
+              <GrammarProd lhs="expr′" rhs={["addop", "term"]} />
+              <GrammarProd lhs="" rhs={["ε"]} isEps />
+            </GrammarGroup>
+            <GrammarGroup label="addop / term">
+              <GrammarProd lhs="addop" rhs={["+"]} isTerminal />
+              <GrammarProd lhs="" rhs={["−"]} isTerminal />
+              <GrammarProd lhs="term" rhs={["ID"]} isTerminal />
+              <GrammarProd lhs="" rhs={["CONST"]} isTerminal />
+            </GrammarGroup>
+            <GrammarGroup label="if_stmt / cond / cmpop">
+              <GrammarProd lhs="if_stmt" rhs={["IF", "cond", "CONST"]} />
+              <GrammarProd lhs="cond" rhs={["term", "cmpop", "term"]} />
+              <GrammarProd lhs="cmpop" rhs={["<"]} isTerminal />
+              <GrammarProd lhs="" rhs={["="]} isTerminal />
+            </GrammarGroup>
+            <GrammarGroup label="print / goto / stop">
+              <GrammarProd lhs="print_stmt" rhs={["PRINT", "ID"]} />
+              <GrammarProd lhs="goto_stmt" rhs={["GOTO", "CONST"]} />
+              <GrammarProd lhs="stop_stmt" rhs={["STOP"]} isTerminal />
+            </GrammarGroup>
+          </div>
+        </ExportableItem>
       </DocSection>
 
       {/* ------------------------------------------------------------------ */}
       {/* FIRST sets                                                          */}
       {/* ------------------------------------------------------------------ */}
       <DocSection title="FIRST Sets" filename="first-sets.svg">
-        <table className="docs-table docs-table--striped">
-          <thead>
-            <tr>
-              <th>Non-terminal</th>
-              <th>FIRST</th>
-            </tr>
-          </thead>
-          <tbody>
-            {FIRST_ROWS.map(([nt, set]) => (
-              <tr key={nt}>
-                <td>
-                  <code>{nt}</code>
-                </td>
-                <td>
-                  <TokenSet tokens={set} />
-                </td>
+        <ExportableItem filename="first-sets-table.svg">
+          <table className="docs-table docs-table--striped">
+            <thead>
+              <tr>
+                <th>Non-terminal</th>
+                <th>FIRST</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {FIRST_ROWS.map(([nt, set]) => (
+                <tr key={nt}>
+                  <td>
+                    <code>{nt}</code>
+                  </td>
+                  <td>
+                    <TokenSet tokens={set} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ExportableItem>
       </DocSection>
 
       {/* ------------------------------------------------------------------ */}
       {/* FOLLOW sets                                                         */}
       {/* ------------------------------------------------------------------ */}
       <DocSection title="FOLLOW Sets" filename="follow-sets.svg">
-        <table className="docs-table docs-table--striped">
-          <thead>
-            <tr>
-              <th>Non-terminal</th>
-              <th>FOLLOW</th>
-              <th>Reason</th>
-            </tr>
-          </thead>
-          <tbody>
-            {FOLLOW_ROWS.map(([nt, set, reason]) => (
-              <tr key={nt}>
-                <td>
-                  <code>{nt}</code>
-                </td>
-                <td>
-                  <TokenSet tokens={set} />
-                </td>
-                <td className="docs-table__note">{reason}</td>
+        <ExportableItem filename="follow-sets-table.svg">
+          <table className="docs-table docs-table--striped">
+            <thead>
+              <tr>
+                <th>Non-terminal</th>
+                <th>FOLLOW</th>
+                <th>Reason</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {FOLLOW_ROWS.map(([nt, set, reason]) => (
+                <tr key={nt}>
+                  <td>
+                    <code>{nt}</code>
+                  </td>
+                  <td>
+                    <TokenSet tokens={set} />
+                  </td>
+                  <td className="docs-table__note">{reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ExportableItem>
       </DocSection>
 
       {/* ------------------------------------------------------------------ */}
@@ -455,99 +552,107 @@ export default function Docs() {
         title="Numbered Productions"
         filename="numbered-productions.svg"
       >
-        <table className="docs-table docs-table--striped docs-table--numbered">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Production</th>
-            </tr>
-          </thead>
-          <tbody>
-            {NUMBERED.map(([n, prod]) => (
-              <tr key={n}>
-                <td className="docs-table__num">{n}</td>
-                <td>
-                  <code>{prod}</code>
-                </td>
+        <ExportableItem filename="numbered-productions-table.svg">
+          <table className="docs-table docs-table--striped docs-table--numbered">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Production</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {NUMBERED.map(([n, prod]) => (
+                <tr key={n}>
+                  <td className="docs-table__num">{n}</td>
+                  <td>
+                    <code>{prod}</code>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ExportableItem>
       </DocSection>
 
       {/* ------------------------------------------------------------------ */}
       {/* LL(1) Parsing Table                                                 */}
       {/* ------------------------------------------------------------------ */}
       <DocSection title="LL(1) Parsing Table" filename="ll1-parsing-table.svg">
-        <p className="docs-note">
-          <strong>LN</strong> = LINE_NUM &nbsp;|&nbsp; <strong>ID</strong> =
-          variable &nbsp;|&nbsp; <strong>CN</strong> = CONST &nbsp;|&nbsp;{" "}
-          <strong>$</strong> = end of input
-        </p>
-        <div className="docs-table-wrap">
-          <table className="docs-table docs-table--parsing">
-            <thead>
-              <tr>
-                <th>Non-terminal</th>
-                {COLS.map((c) => (
-                  <th key={c}>{c}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {PARSE_TABLE.map(({ nt, cells }) => (
-                <tr key={nt}>
-                  <td className="docs-table__nt">
-                    <code>{nt}</code>
-                  </td>
-                  {COLS.map((col) => {
-                    const v = cells[col];
-                    return (
-                      <td
-                        key={col}
-                        className={
-                          v ? "docs-table__cell--hit" : "docs-table__cell--miss"
-                        }
-                      >
-                        {v ?? ""}
-                      </td>
-                    );
-                  })}
+        <ExportableItem filename="ll1-table.svg">
+          <p className="docs-note">
+            <strong>LN</strong> = LINE_NUM &nbsp;|&nbsp; <strong>ID</strong> =
+            ตัวแปร &nbsp;|&nbsp; <strong>CN</strong> = CONST &nbsp;|&nbsp;{" "}
+            <strong>$</strong> = สิ้นสุด input
+          </p>
+          <div className="docs-table-wrap">
+            <table className="docs-table docs-table--parsing">
+              <thead>
+                <tr>
+                  <th>Non-terminal</th>
+                  {COLS.map((c) => (
+                    <th key={c}>{c}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {PARSE_TABLE.map(({ nt, cells }) => (
+                  <tr key={nt}>
+                    <td className="docs-table__nt">
+                      <code>{nt}</code>
+                    </td>
+                    {COLS.map((col) => {
+                      const v = cells[col];
+                      return (
+                        <td
+                          key={col}
+                          className={
+                            v
+                              ? "docs-table__cell--hit"
+                              : "docs-table__cell--miss"
+                          }
+                        >
+                          {v ?? ""}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </ExportableItem>
       </DocSection>
 
       {/* ------------------------------------------------------------------ */}
       {/* B-code type codes                                                   */}
       {/* ------------------------------------------------------------------ */}
       <DocSection title="B-code Type Codes" filename="bcode-type-codes.svg">
-        <table className="docs-table">
-          <thead>
-            <tr>
-              <th>Symbol</th>
-              <th>Code</th>
-              <th>Value meaning</th>
-            </tr>
-          </thead>
-          <tbody>
-            {BCODE_ROWS.map(([sym, code, meaning]) => (
-              <tr key={sym}>
-                <td>
-                  <code className="docs-bcode-sym">{sym}</code>
-                </td>
-                <td className="docs-table__num">{code}</td>
-                <td>{meaning}</td>
+        <ExportableItem filename="bcode-table.svg">
+          <table className="docs-table">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Code</th>
+                <th>Value Meaning</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {BCODE_ROWS.map(([sym, code, meaning]) => (
+                <tr key={sym}>
+                  <td>
+                    <code className="docs-bcode-sym">{sym}</code>
+                  </td>
+                  <td className="docs-table__num">{code}</td>
+                  <td>{meaning}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ExportableItem>
         <p className="docs-note" style={{ marginTop: 10 }}>
-          Each token occupies two consecutive 32-bit cells:{" "}
-          <strong>(type, value)</strong>. The B-code stream ends with a single{" "}
-          <code>0</code> sentinel.
+          แต่ละ token ครอบครองสองเซลล์ 32-bit ติดกัน:{" "}
+          <strong>(type, value)</strong> สตรีม B-code สิ้นสุดด้วยค่าบอกจบ{" "}
+          <code>0</code> หนึ่งตัว
         </p>
       </DocSection>
     </div>
@@ -692,24 +797,24 @@ const FIRST_ROWS: [string, string[]][] = [
 
 const FOLLOW_ROWS: [string, string[], string][] = [
   ["program", ["$"], "Start symbol"],
-  ["more", ["$"], "Rightmost in program"],
+  ["more", ["$"], "อยู่ขวาสุดใน program"],
   ["line", ["LINE_NUM", "$"], "FIRST(more)−{ε} ∪ FOLLOW(more)"],
-  ["statement", ["LINE_NUM", "$"], "Rightmost in line"],
-  ["assignment", ["LINE_NUM", "$"], "Inherits FOLLOW(statement)"],
-  ["expr", ["LINE_NUM", "$"], "Rightmost in assignment"],
-  ["expr′", ["LINE_NUM", "$"], "Rightmost in expr"],
-  ["addop", ["ID", "CONST"], "Followed by term"],
+  ["statement", ["LINE_NUM", "$"], "อยู่ขวาสุดใน line"],
+  ["assignment", ["LINE_NUM", "$"], "รับค่าจาก FOLLOW(statement)"],
+  ["expr", ["LINE_NUM", "$"], "อยู่ขวาสุดใน assignment"],
+  ["expr′", ["LINE_NUM", "$"], "อยู่ขวาสุดใน expr"],
+  ["addop", ["ID", "CONST"], "ตามด้วย term"],
   [
     "term",
     ["+", "−", "<", "=", "CONST", "LINE_NUM", "$"],
-    "Multiple positions",
+    "ปรากฏในหลายตำแหน่ง",
   ],
-  ["if_stmt", ["LINE_NUM", "$"], "Inherits FOLLOW(statement)"],
+  ["if_stmt", ["LINE_NUM", "$"], "รับค่าจาก FOLLOW(statement)"],
   ["cond", ["CONST"], "if_stmt → IF cond CONST"],
-  ["cmpop", ["ID", "CONST"], "Followed by term in cond"],
-  ["print_stmt", ["LINE_NUM", "$"], "Inherits FOLLOW(statement)"],
-  ["goto_stmt", ["LINE_NUM", "$"], "Inherits FOLLOW(statement)"],
-  ["stop_stmt", ["LINE_NUM", "$"], "Inherits FOLLOW(statement)"],
+  ["cmpop", ["ID", "CONST"], "ตามด้วย term ใน cond"],
+  ["print_stmt", ["LINE_NUM", "$"], "รับค่าจาก FOLLOW(statement)"],
+  ["goto_stmt", ["LINE_NUM", "$"], "รับค่าจาก FOLLOW(statement)"],
+  ["stop_stmt", ["LINE_NUM", "$"], "รับค่าจาก FOLLOW(statement)"],
 ];
 
 const NUMBERED: [number, string][] = [
@@ -775,11 +880,11 @@ const PARSE_TABLE: ParseRow[] = [
 ];
 
 const BCODE_ROWS: [string, number, string][] = [
-  ["#line", 10, "source line number (1–1000)"],
-  ["#id", 11, "variable index 1–26  (A=1 … Z=26)"],
-  ["#const", 12, "integer constant 0–100"],
+  ["#line", 10, "หมายเลขบรรทัดของโปรแกรม (1–1000)"],
+  ["#id", 11, "ดัชนีตัวแปร 1–26 (A=1 … Z=26)"],
+  ["#const", 12, "ค่าคงที่จำนวนเต็ม 0–100"],
   ["#if", 13, "0"],
-  ["#goto", 14, "target line number"],
+  ["#goto", 14, "หมายเลขบรรทัดปลายทาง"],
   ["#print", 15, "0"],
   ["#stop", 16, "0"],
   ["#op", 17, "1=+  2=−  3=<  4=="],
