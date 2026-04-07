@@ -17,6 +17,7 @@ import {
 import { toPng, toSvg } from "html-to-image";
 import "@xyflow/react/dist/style.css";
 import "./App.css";
+import Docs from "./Docs";
 
 // ---------------------------------------------------------------------------
 // Tree node data types (mirror Python tree.py serialisation)
@@ -208,12 +209,14 @@ export default function App() {
   const [jsonText, setJsonText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<"png" | "svg" | null>(null);
+  const [tab, setTab] = useState<"tree" | "docs">("tree");
   const [isDark, setIsDark] = useState(
     () => window.matchMedia("(prefers-color-scheme: dark)").matches,
   );
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const docsRef = useRef<HTMLDivElement>(null);
 
   function toggleTheme() {
     setIsDark((prev) => {
@@ -230,6 +233,21 @@ export default function App() {
     (params: Connection) => setEdges((eds) => addEdge(params, eds)),
     [setEdges],
   );
+
+  async function handleExportDocs() {
+    const el = docsRef.current;
+    if (!el) return;
+    setExporting("svg");
+    try {
+      const url = await toSvg(el, {
+        cacheBust: true,
+        backgroundColor: "var(--bg)",
+      });
+      download(url, "retro-basic-grammar.svg");
+    } finally {
+      setExporting(null);
+    }
+  }
 
   async function handleExport(format: "png" | "svg") {
     const viewportEl = canvasRef.current?.querySelector<HTMLElement>(
@@ -293,7 +311,9 @@ export default function App() {
     <div className="app-layout">
       <aside className="sidebar">
         <div className="sidebar__header">
-          <h1 className="sidebar__title">Parse Tree Visualizer</h1>
+          <h1 className="sidebar__title">
+            {tab === "tree" ? "Parse Tree Visualizer" : "Grammar Reference"}
+          </h1>
           <button
             className="theme-toggle"
             onClick={toggleTheme}
@@ -303,58 +323,90 @@ export default function App() {
             {isDark ? "☀️" : "🌙"}
           </button>
         </div>
-        <p className="sidebar__hint">
-          Generate JSON with:
-          <br />
-          <code>uv run main.py --dump-tree &lt;file.bas&gt;</code>
-        </p>
-        <textarea
-          className="sidebar__textarea"
-          placeholder={PLACEHOLDER}
-          value={jsonText}
-          onChange={(e) => setJsonText(e.target.value)}
-          spellCheck={false}
-        />
-        {error && <p className="sidebar__error">{error}</p>}
-        <button className="sidebar__btn" onClick={handleVisualize}>
-          Visualize
-        </button>
-        <div className="sidebar__export">
+        <div className="sidebar__tabs">
           <button
-            className="sidebar__btn sidebar__btn--export"
-            onClick={() => handleExport("png")}
-            disabled={nodes.length === 0 || exporting !== null}
+            className={`tab-btn${tab === "tree" ? " tab-btn--active" : ""}`}
+            onClick={() => setTab("tree")}
           >
-            {exporting === "png" ? "Exporting…" : "Export PNG"}
+            Tree
           </button>
           <button
-            className="sidebar__btn sidebar__btn--export"
-            onClick={() => handleExport("svg")}
-            disabled={nodes.length === 0 || exporting !== null}
+            className={`tab-btn${tab === "docs" ? " tab-btn--active" : ""}`}
+            onClick={() => setTab("docs")}
+          >
+            Docs
+          </button>
+        </div>
+        {tab === "tree" && (
+          <>
+            <p className="sidebar__hint">
+              Generate JSON with:
+              <br />
+              <code>uv run main.py --dump-tree &lt;file.bas&gt;</code>
+            </p>
+            <textarea
+              className="sidebar__textarea"
+              placeholder={PLACEHOLDER}
+              value={jsonText}
+              onChange={(e) => setJsonText(e.target.value)}
+              spellCheck={false}
+            />
+            {error && <p className="sidebar__error">{error}</p>}
+            <button className="sidebar__btn" onClick={handleVisualize}>
+              Visualize
+            </button>
+            <div className="sidebar__export">
+              <button
+                className="sidebar__btn sidebar__btn--export"
+                onClick={() => handleExport("png")}
+                disabled={nodes.length === 0 || exporting !== null}
+              >
+                {exporting === "png" ? "Exporting…" : "Export PNG"}
+              </button>
+              <button
+                className="sidebar__btn sidebar__btn--export"
+                onClick={() => handleExport("svg")}
+                disabled={nodes.length === 0 || exporting !== null}
+              >
+                {exporting === "svg" ? "Exporting…" : "Export SVG"}
+              </button>
+            </div>
+            <div className="sidebar__legend">
+              <div className="legend-item">
+                <span className="legend-dot legend-dot--internal" />
+                Non-terminal
+              </div>
+              <div className="legend-item">
+                <span className="legend-dot legend-dot--leaf" />
+                Token + B-code
+              </div>
+              <div className="legend-item">
+                <span className="legend-dot legend-dot--syntactic" />
+                Syntactic token
+              </div>
+              <div className="legend-item">
+                <span className="legend-dot legend-dot--epsilon" />ε (epsilon)
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab === "docs" && (
+          <button
+            className="sidebar__btn"
+            onClick={handleExportDocs}
+            disabled={exporting !== null}
           >
             {exporting === "svg" ? "Exporting…" : "Export SVG"}
           </button>
-        </div>
-        <div className="sidebar__legend">
-          <div className="legend-item">
-            <span className="legend-dot legend-dot--internal" />
-            Non-terminal
-          </div>
-          <div className="legend-item">
-            <span className="legend-dot legend-dot--leaf" />
-            Token + B-code
-          </div>
-          <div className="legend-item">
-            <span className="legend-dot legend-dot--syntactic" />
-            Syntactic token
-          </div>
-          <div className="legend-item">
-            <span className="legend-dot legend-dot--epsilon" />ε (epsilon)
-          </div>
-        </div>
+        )}
       </aside>
 
-      <main className="canvas" ref={canvasRef}>
+      <main
+        className="canvas"
+        ref={canvasRef}
+        style={{ display: tab === "tree" ? undefined : "none" }}
+      >
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -371,6 +423,14 @@ export default function App() {
           <Background gap={20} />
         </ReactFlow>
       </main>
+
+      {tab === "docs" && (
+        <main className="docs-canvas">
+          <div className="docs-scroll" ref={docsRef}>
+            <Docs />
+          </div>
+        </main>
+      )}
     </div>
   );
 }
