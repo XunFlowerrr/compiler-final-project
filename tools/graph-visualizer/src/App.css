@@ -944,3 +944,92 @@
   box-shadow: 0 2px 8px rgba(14, 165, 233, 0.35);
 }
 .export-bar__btn:disabled { opacity: 0.45; cursor: default; }
+
+/* ---------------------------------------------------------------------------
+   Regex section
+   --------------------------------------------------------------------------- */
+.regex-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  background: var(--bg-muted, color-mix(in srgb, var(--bg) 94%, #000));
+  border: 1.5px solid color-mix(in srgb, var(--fg) 12%, transparent);
+  border-radius: 8px;
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-x: auto;
+}
+.regex-block__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.regex-sep {
+  color: color-mix(in srgb, var(--fg) 35%, transparent);
+  font-weight: 700;
+  padding: 0 1px;
+}
+/* group chips */
+.regex-group {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.regex-group--number  { background: #fef3c7; color: #92400e; }
+.regex-group--keyword { background: #ede9fe; color: #5b21b6; }
+.regex-group--id      { background: #d1fae5; color: #065f46; }
+.regex-group--op      { background: #dbeafe; color: #1e40af; }
+.regex-group--skip    { background: color-mix(in srgb, var(--fg) 8%, transparent); color: color-mix(in srgb, var(--fg) 55%, transparent); }
+.regex-group--err     { background: #fee2e2; color: #991b1b; }
+
+[data-theme="dark"] .regex-group--number,
+:root:not([data-theme="light"]) .regex-group--number  { background: #451a03; color: #fde68a; }
+[data-theme="dark"] .regex-group--keyword,
+:root:not([data-theme="light"]) .regex-group--keyword { background: #2e1065; color: #c4b5fd; }
+[data-theme="dark"] .regex-group--id,
+:root:not([data-theme="light"]) .regex-group--id      { background: #064e3b; color: #6ee7b7; }
+[data-theme="dark"] .regex-group--op,
+:root:not([data-theme="light"]) .regex-group--op      { background: #1e3a8a; color: #93c5fd; }
+[data-theme="dark"] .regex-group--err,
+:root:not([data-theme="light"]) .regex-group--err     { background: #450a0a; color: #fca5a5; }
+
+/* table badge (Group column) */
+.regex-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.regex-badge--number  { background: #fef3c7; color: #92400e; }
+.regex-badge--keyword { background: #ede9fe; color: #5b21b6; }
+.regex-badge--id      { background: #d1fae5; color: #065f46; }
+.regex-badge--op      { background: #dbeafe; color: #1e40af; }
+.regex-badge--skip    { background: color-mix(in srgb, var(--fg) 8%, transparent); color: color-mix(in srgb, var(--fg) 55%, transparent); }
+.regex-badge--err     { background: #fee2e2; color: #991b1b; }
+
+[data-theme="dark"] .regex-badge--number,
+:root:not([data-theme="light"]) .regex-badge--number  { background: #451a03; color: #fde68a; }
+[data-theme="dark"] .regex-badge--keyword,
+:root:not([data-theme="light"]) .regex-badge--keyword { background: #2e1065; color: #c4b5fd; }
+[data-theme="dark"] .regex-badge--id,
+:root:not([data-theme="light"]) .regex-badge--id      { background: #064e3b; color: #6ee7b7; }
+[data-theme="dark"] .regex-badge--op,
+:root:not([data-theme="light"]) .regex-badge--op      { background: #1e3a8a; color: #93c5fd; }
+[data-theme="dark"] .regex-badge--err,
+:root:not([data-theme="light"]) .regex-badge--err     { background: #450a0a; color: #fca5a5; }
+
+/* pattern cell */
+.regex-pat {
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.3px;
+  color: #0369a1;
+}
+[data-theme="dark"] .regex-pat,
+:root:not([data-theme="light"]) .regex-pat { color: #38bdf8; }

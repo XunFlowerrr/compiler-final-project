@@ -273,6 +273,156 @@ export default function Docs() {
       </DocSection>
 
       {/* ------------------------------------------------------------------ */}
+      {/* Lexer — Token Patterns (Regex)                                     */}
+      {/* ------------------------------------------------------------------ */}
+      <DocSection
+        title="Lexer — Token Patterns (Regex)"
+        filename="lexer-regex.svg"
+      >
+        <p className="docs-note">
+          Lexer แยกซอร์สโค้ดออกเป็น token โดยใช้ <strong>master regex</strong>{" "}
+          เพียงตัวเดียวรันครั้งเดียวต่อบรรทัด — ลำดับของ alternative{" "}
+          <strong>มีความสำคัญ</strong>: keyword ตรวจก่อน <code>ID</code>,{" "}
+          <code>NUMBER</code> ตรวจก่อน operator
+        </p>
+
+        {/* Master regex string */}
+        <h3 className="docs-sub">Master Regex</h3>
+        <ExportableItem filename="master-regex.svg">
+          <div className="regex-block">
+            <div className="regex-block__row">
+              <span className="regex-group regex-group--number">
+                {"(?P<NUMBER>\\b\\d+\\b)"}
+              </span>
+              <span className="regex-sep">|</span>
+              <span className="regex-group regex-group--keyword">
+                {"(?P<IF>\\bIF\\b)"}
+              </span>
+              <span className="regex-sep">|</span>
+              <span className="regex-group regex-group--keyword">
+                {"(?P<GOTO>\\bGOTO\\b)"}
+              </span>
+              <span className="regex-sep">|</span>
+              <span className="regex-group regex-group--keyword">
+                {"(?P<PRINT>\\bPRINT\\b)"}
+              </span>
+              <span className="regex-sep">|</span>
+              <span className="regex-group regex-group--keyword">
+                {"(?P<STOP>\\bSTOP\\b)"}
+              </span>
+            </div>
+            <div className="regex-block__row">
+              <span className="regex-sep">|</span>
+              <span className="regex-group regex-group--id">
+                {"(?P<ID>[A-Z])"}
+              </span>
+              <span className="regex-sep">|</span>
+              <span className="regex-group regex-group--op">
+                {"(?P<PLUS>\\+)"}
+              </span>
+              <span className="regex-sep">|</span>
+              <span className="regex-group regex-group--op">
+                {"(?P<MINUS>-)"}
+              </span>
+              <span className="regex-sep">|</span>
+              <span className="regex-group regex-group--op">{"(?P<LT><)"}</span>
+              <span className="regex-sep">|</span>
+              <span className="regex-group regex-group--op">{"(?P<EQ>=)"}</span>
+              <span className="regex-sep">|</span>
+              <span className="regex-group regex-group--skip">
+                {"(?P<SKIP>[ \\t]+)"}
+              </span>
+              <span className="regex-sep">|</span>
+              <span className="regex-group regex-group--skip">
+                {"(?P<NEWLINE>\\n)"}
+              </span>
+              <span className="regex-sep">|</span>
+              <span className="regex-group regex-group--err">
+                {"(?P<MISMATCH>.)"}
+              </span>
+            </div>
+          </div>
+        </ExportableItem>
+
+        {/* Pattern table */}
+        <h3 className="docs-sub">Pattern Reference</h3>
+        <ExportableItem filename="regex-table.svg">
+          <table className="docs-table docs-table--striped">
+            <thead>
+              <tr>
+                <th>Group</th>
+                <th>Pattern</th>
+                <th>Token Kind</th>
+                <th>Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                [
+                  "NUMBER",
+                  String.raw`\b\d+\b`,
+                  "LINE_NUM / CONST",
+                  "token แรกของบรรทัด → LINE_NUM; token ถัดไป → CONST",
+                ],
+                [
+                  "IF",
+                  String.raw`\bIF\b`,
+                  "TOK_IF",
+                  "keyword — ต้องอยู่ก่อน ID",
+                ],
+                ["GOTO", String.raw`\bGOTO\b`, "TOK_GOTO", "keyword"],
+                ["PRINT", String.raw`\bPRINT\b`, "TOK_PRINT", "keyword"],
+                ["STOP", String.raw`\bSTOP\b`, "TOK_STOP", "keyword"],
+                ["ID", "[A-Z]", "TOK_ID", "อักษรตัวพิมพ์ใหญ่หนึ่งตัว (A–Z)"],
+                ["PLUS", String.raw`\+`, "TOK_PLUS", ""],
+                ["MINUS", "-", "TOK_MINUS", ""],
+                ["LT", "<", "TOK_LT", ""],
+                ["EQ", "=", "TOK_EQ", ""],
+                ["SKIP", String.raw`[ \t]+`, "—", "ข้ามไป (whitespace)"],
+                ["NEWLINE", String.raw`\n`, "—", "ข้ามไป"],
+                ["MISMATCH", ".", "—", "raise SyntaxError"],
+              ].map(([grp, pat, kind, note]) => (
+                <tr key={grp}>
+                  <td>
+                    <code
+                      className={`regex-badge regex-badge--${
+                        grp === "NUMBER"
+                          ? "number"
+                          : ["IF", "GOTO", "PRINT", "STOP"].includes(grp)
+                            ? "keyword"
+                            : grp === "ID"
+                              ? "id"
+                              : ["PLUS", "MINUS", "LT", "EQ"].includes(grp)
+                                ? "op"
+                                : grp === "MISMATCH"
+                                  ? "err"
+                                  : "skip"
+                      }`}
+                    >
+                      {grp}
+                    </code>
+                  </td>
+                  <td>
+                    <code className="regex-pat">{pat}</code>
+                  </td>
+                  <td>
+                    <code>{kind}</code>
+                  </td>
+                  <td className="docs-table__note">{note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ExportableItem>
+
+        <p className="docs-note" style={{ marginTop: 6 }}>
+          <strong>Context-sensitive NUMBER:</strong> Lexer ติดตาม flag{" "}
+          <code>first_token</code> ต่อบรรทัด — NUMBER แรกคือ{" "}
+          <code>LINE_NUM</code>; NUMBER ที่เหลือเป็น <code>CONST</code>
+        </p>
+      </DocSection>
+
+      {/* ------------------------------------------------------------------ */}
       {/* Original Grammar (Before Transformations)                          */}
       {/* ------------------------------------------------------------------ */}
       <DocSection
