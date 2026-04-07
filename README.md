@@ -1,272 +1,155 @@
+# Quick Start
+
+## Use the pre-built binary (macOS ARM64, no Python needed)
+
+```bash
+./retrobasic examples/print1-10.bas # สำหรับ compile เป็น B-code
+./retrobasic --run examples/fibonacci.bas # สำหรับ compile และ run interpreter
+```
+
+---
+
+
 # Retro Basic Compiler
 
-Translates a Retro Basic source file (`.bas`) into B-code — a tokenised
-integer stream suitable for a runtime interpreter.
+A compiler for **Retro Basic** — a minimal line-numbered language inspired by 4K Microsoft BASIC.
+It reads a `.bas` source file and outputs **B-code**: a flat stream of integer pairs `(type, value)`
+that a runtime interpreter can execute directly.
+
+Built as a final project for a Compiler course.
+The full technical write-up lives in [`Methodology.md`](Methodology.md).
 
 ---
 
-## Usage
+## Project Structure
 
 ```
-uv run main.py <source.bas> [output.txt]
+compiler-final-project/
+├── main.py                 # CLI entry point
+├── src/
+│   ├── lexer.py            # Tokeniser (master-regex scanner)
+│   ├── parser_tree.py      # LL(1) recursive-descent parser → parse tree
+│   ├── parser_direct.py    # Alternative: direct LL(1) stack-based parser
+│   ├── codegen_tree.py     # B-code emitter (pre-order tree traversal)
+│   ├── codegen.py          # B-code formatter (groups by source line)
+│   ├── interpreter.py      # B-code interpreter (fetch-decode-execute)
+│   ├── compiler.py         # compile_source / compile_and_format helpers
+│   ├── tree.py             # Parse tree node types (Internal, Leaf, Epsilon)
+│   ├── token.py            # Token type constants
+│   └── constants.py        # B-code type code constants
+├── examples/               # Sample .bas programs
+│   ├── small/              # Minimal one-construct examples (for tree viz)
+│   └── *.bas               # Full example programs
+├── dist/
+│   └── retrobasic          # Pre-built macOS ARM64 executable
+├── tools/
+│   └── graph-visualizer/   # React/Vite parse-tree visualizer + grammar docs
+└── Methodology.md          # Compiler design write-up (Thai)
 ```
-
-If no output file is given, B-code is written to stdout.
 
 ---
 
-## Step 1 — Define the Grammar
+## Quick Start
 
-Production rules in BNF.  Terminals are written in `UPPER_CASE` or quoted.
+### Prerequisites
 
-**Token domains**
+- [uv](https://github.com/astral-sh/uv) (Python package manager)
 
-| Token | Meaning |
+```bash
+# install dependencies
+uv sync
+```
+
+### Run the compiler
+
+```bash
+# compile to stdout
+uv run main.py examples/print1-10.bas
+
+# compile to a file
+uv run main.py examples/fibonacci.bas output.txt
+
+# compile and run the output immediately
+uv run main.py --run examples/sum1-10.bas
+```
+
+### Use the pre-built binary (macOS ARM64, no Python needed)
+
+```bash
+./dist/retrobasic examples/print1-10.bas
+./dist/retrobasic --run examples/fibonacci.bas
+```
+
+---
+
+## CLI Options
+
+```
+uv run main.py [options] <source.bas> [output.txt]
+```
+
+| Option | Description |
 |---|---|
-| `LINE_NUM` | Integer 1–1000 that appears as the **first token** of a source line |
-| `ID` | Single uppercase letter A–Z (variable name) |
-| `CONST` | Integer 0–100, or an inline jump-target line number inside a statement |
-
-**Original grammar**
-
-```
-program    →  line+
-
-line       →  LINE_NUM  statement
-
-statement  →  assignment
-           |  if_stmt
-           |  print_stmt
-           |  goto_stmt
-           |  stop_stmt
-
-assignment →  ID  =  expr
-
-expr       →  term  addop  term
-           |  term
-
-addop      →  +  |  -
-
-term       →  ID  |  CONST
-
-if_stmt    →  IF  cond  CONST
-
-cond       →  term  cmpop  term
-
-cmpop      →  <  |  =
-
-print_stmt →  PRINT  ID
-
-goto_stmt  →  GOTO  CONST
-
-stop_stmt  →  STOP
-```
+| *(none)* | Compile `source.bas`, write B-code to stdout (or `output.txt` if given) |
+| `--run` | Compile and immediately interpret — prints the program's output |
+| `--dump-tree` | Print the annotated parse tree as JSON (for the graph visualizer) |
+| `--tree` | Force tree-based parser (default when `--dump-tree` is used) |
 
 ---
 
-## Step 2 — Make the Grammar Suitable for LL(1)
+## Output Format
 
-An LL(1) parser requires that at most one production can be chosen using
-only the current lookahead token.  Two productions in the original grammar
-need to be rewritten.
-
-### 2.1 — Eliminate `line+` (unbounded repetition)
-
-`program → line+` is not directly expressible as a single context-free
-production.  Replace it with an explicit right-recursive rule and a nullable
-helper:
+B-code is a sequence of space-separated integers, one source line per output line,
+terminated by a single `0` sentinel.
 
 ```
-program  →  line more
-
-more     →  line more      -- one or more additional lines
-         |  ε              -- no more lines (end of input)
+10 A = 1        →  10 10  11 1  17 4  12 1
+20 PRINT A      →  10 20  15 0  11 1
+30 STOP         →  10 30  16 0
+                →  0
 ```
 
-### 2.2 — Left-factor `expr`
+Each token is a pair `(type, value)`.  Type codes:
 
-`expr → term addop term | term` has the same FIRST set for both alternatives
-(`{ID, CONST}`), so the parser cannot choose between them from the lookahead
-alone.  Factor out the common prefix `term`:
-
-```
-expr   →  term expr'
-
-expr'  →  addop term      -- arithmetic operator present
-        |  ε              -- no operator (single-term expression)
-```
-
-### Final LL(1) grammar
-
-```
-program    →  line more
-
-more       →  line more
-           |  ε
-
-line       →  LINE_NUM  statement
-
-statement  →  assignment
-           |  if_stmt
-           |  print_stmt
-           |  goto_stmt
-           |  stop_stmt
-
-assignment →  ID  =  expr
-
-expr       →  term  expr'
-
-expr'      →  addop  term
-           |  ε
-
-addop      →  +  |  -
-
-term       →  ID  |  CONST
-
-if_stmt    →  IF  cond  CONST
-
-cond       →  term  cmpop  term
-
-cmpop      →  <  |  =
-
-print_stmt →  PRINT  ID
-
-goto_stmt  →  GOTO  CONST
-
-stop_stmt  →  STOP
-```
-
----
-
-## Step 3 — FIRST and FOLLOW Sets
-
-### FIRST Sets
-
-FIRST(A) is the set of terminals that can begin a string derived from A.
-`ε` is included when A can derive the empty string.
-
-| Non-terminal | FIRST |
-|---|---|
-| program | { LINE_NUM } |
-| more | { LINE_NUM, ε } |
-| line | { LINE_NUM } |
-| statement | { ID, IF, PRINT, GOTO, STOP } |
-| assignment | { ID } |
-| expr | { ID, CONST } |
-| expr' | { +, −, ε } |
-| addop | { +, − } |
-| term | { ID, CONST } |
-| if_stmt | { IF } |
-| cond | { ID, CONST } |
-| cmpop | { <, = } |
-| print_stmt | { PRINT } |
-| goto_stmt | { GOTO } |
-| stop_stmt | { STOP } |
-
-### FOLLOW Sets
-
-FOLLOW(A) is the set of terminals that can appear immediately after A in
-some sentential form.  `$` denotes end-of-input.
-
-| Non-terminal | FOLLOW | Derivation |
+| Code | Symbol | Value |
 |---|---|---|
-| program | { $ } | Start symbol |
-| more | { $ } | `program → line more`; more is rightmost → inherits FOLLOW(program) |
-| line | { LINE_NUM, $ } | `more → line more`: FIRST(more)−{ε} = {LINE_NUM}, plus FOLLOW(more) = {$} because ε ∈ FIRST(more) |
-| statement | { LINE_NUM, $ } | `line → LINE_NUM statement`; rightmost → inherits FOLLOW(line) |
-| assignment | { LINE_NUM, $ } | Inherits FOLLOW(statement) |
-| expr | { LINE_NUM, $ } | `assignment → ID = expr`; rightmost → inherits FOLLOW(assignment) |
-| expr' | { LINE_NUM, $ } | `expr → term expr'`; rightmost → inherits FOLLOW(expr) |
-| addop | { ID, CONST } | `expr' → addop term`; followed by term, so FIRST(term) = {ID, CONST} |
-| term | { +, −, <, =, CONST, LINE_NUM, $ } | In `expr → term expr'`: FIRST(expr')−{ε} = {+,−}, plus FOLLOW(expr') = {LN,$} because ε ∈ FIRST(expr'). In `cond → term cmpop term`: first term → FIRST(cmpop) = {<,=}; second term → FOLLOW(cond) = {CONST} |
-| if_stmt | { LINE_NUM, $ } | Inherits FOLLOW(statement) |
-| cond | { CONST } | `if_stmt → IF cond CONST`; cond is immediately followed by terminal CONST |
-| cmpop | { ID, CONST } | `cond → term cmpop term`; followed by term, so FIRST(term) = {ID, CONST} |
-| print_stmt | { LINE_NUM, $ } | Inherits FOLLOW(statement) |
-| goto_stmt | { LINE_NUM, $ } | Inherits FOLLOW(statement) |
-| stop_stmt | { LINE_NUM, $ } | Inherits FOLLOW(statement) |
+| 10 | `#line` | source line number |
+| 11 | `#id` | variable index (A=1 … Z=26) |
+| 12 | `#const` | integer constant |
+| 13 | `#if` | 0 |
+| 14 | `#goto` | target line number |
+| 15 | `#print` | 0 |
+| 16 | `#stop` | 0 |
+| 17 | `#op` | 1=`+` 2=`−` 3=`<` 4=`=` |
 
 ---
 
-## Step 4 — Numbered Productions and Parsing Table
+## Graph Visualizer
 
-### 4.1 — Numbered Productions
+A browser-based tool to visualise parse trees and browse the grammar reference.
 
-| # | Production |
+```bash
+cd tools/graph-visualizer
+pnpm install
+pnpm dev
+```
+
+Then paste the JSON output of `--dump-tree` into the visualizer:
+
+```bash
+uv run main.py --dump-tree examples/small/if-branch.bas
+```
+
+---
+
+## Examples
+
+| File | What it demonstrates |
 |---|---|
-| 1 | program → line more |
-| 2 | more → line more |
-| 3 | more → ε |
-| 4 | line → LINE_NUM statement |
-| 5 | statement → assignment |
-| 6 | statement → if_stmt |
-| 7 | statement → print_stmt |
-| 8 | statement → goto_stmt |
-| 9 | statement → stop_stmt |
-| 10 | assignment → ID = expr |
-| 11 | expr → term expr' |
-| 12 | expr' → addop term |
-| 13 | expr' → ε |
-| 14 | addop → + |
-| 15 | addop → − |
-| 16 | term → ID |
-| 17 | term → CONST |
-| 18 | if_stmt → IF cond CONST |
-| 19 | cond → term cmpop term |
-| 20 | cmpop → < |
-| 21 | cmpop → = |
-| 22 | print_stmt → PRINT ID |
-| 23 | goto_stmt → GOTO CONST |
-| 24 | stop_stmt → STOP |
+| `examples/print1-10.bas` | Loop with IF + GOTO, PRINT |
+| `examples/sum1-10.bas` | Accumulator loop |
+| `examples/fibonacci.bas` | Multi-variable iteration |
+| `examples/small/assign.bas` | Single assignment (minimal tree) |
+| `examples/small/if-branch.bas` | IF branch (minimal tree) |
+| `examples/small/expr.bas` | Binary expression `A = B + 3` |
 
-### 4.2 — How table entries are derived
-
-For each production **A → α** (rule *n*):
-- For every terminal **a** in FIRST(α): set M[A, a] = *n*
-- If **ε ∈ FIRST(α)**: for every terminal **b** in FOLLOW(A): set M[A, b] = *n*
-
-### 4.3 — LL(1) Parsing Table
-
-Column headers: **LN** = LINE_NUM, **ID** = variable, **CN** = CONST,
-**IF** = keyword IF, **PR** = PRINT, **GT** = GOTO, **ST** = STOP,
-**+** / **−** / **<** / **=** = operators, **$** = end of input.
-
-Cells contain the rule number to apply.  Empty cells are parse errors.
-
-| Non-terminal | LN | ID | CN | IF | PR | GT | ST | + | − | < | = | $ |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **program** | 1 | | | | | | | | | | | |
-| **more** | 2 | | | | | | | | | | | 3 |
-| **line** | 4 | | | | | | | | | | | |
-| **statement** | | 5 | | 6 | 7 | 8 | 9 | | | | | |
-| **assignment** | | 10 | | | | | | | | | | |
-| **expr** | | 11 | 11 | | | | | | | | | |
-| **expr'** | 13 | | | | | | | 12 | 12 | | | 13 |
-| **addop** | | | | | | | | 14 | 15 | | | |
-| **term** | | 16 | 17 | | | | | | | | | |
-| **if_stmt** | | | | 18 | | | | | | | | |
-| **cond** | | 19 | 19 | | | | | | | | | |
-| **cmpop** | | | | | | | | | | 20 | 21 | |
-| **print_stmt** | | | | | 22 | | | | | | | |
-| **goto_stmt** | | | | | | 23 | | | | | | |
-| **stop_stmt** | | | | | | | 24 | | | | | |
-
-Every cell has at most one entry — **no conflicts** — confirming the grammar is **LL(1)**.
-
----
-
-## B-code Type Codes
-
-| Symbol | Code | Value |
-|---|---|---|
-| `#line` | 10 | source line number (1–1000) |
-| `#id` | 11 | variable index 1–26 (A=1 … Z=26) |
-| `#const` | 12 | integer constant 0–100 |
-| `#if` | 13 | 0 |
-| `#goto` | 14 | target line number |
-| `#print` | 15 | 0 |
-| `#stop` | 16 | 0 |
-| `#op` | 17 | 1=`+`  2=`−`  3=`<`  4=`=` |
-
-Each token is stored as two consecutive 32-bit cells **(type, value)**.
-The B-code stream is terminated by a single `0` sentinel.
