@@ -3,8 +3,10 @@
 // sets and LL(1) parsing table.  All content is static (mirrors README.md).
 // ---------------------------------------------------------------------------
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { ReactFlow, useNodesState, useEdgesState } from "@xyflow/react";
 import { toPng, toSvg } from "html-to-image";
+import { nodeTypes, treeToFlow, type TreeJSON } from "./treeFlow";
 
 function DocSection({
   title,
@@ -774,6 +776,156 @@ export default function Docs() {
       </DocSection>
 
       {/* ------------------------------------------------------------------ */}
+      {/* Parse Tree — Internal Structure                                    */}
+      {/* ------------------------------------------------------------------ */}
+      <DocSection
+        title="Parse Tree — Internal Structure"
+        filename="parse-tree-structure.svg"
+      >
+        <p className="docs-note">
+          Parser สร้าง annotated parse tree
+          ที่สะท้อนโครงสร้างทางวากยสัมพันธ์ของโปรแกรม แต่ละ{" "}
+          <strong>Leaf</strong> ถูก annotate ด้วย B-code pair{" "}
+          <code>(btype, bval)</code> ตั้งแต่ตอน parse ทำให้ codegen เป็น
+          เพียงการเดิน leaf ตามลำดับ (pure traversal)
+        </p>
+
+        <h3 className="docs-sub">Node Types</h3>
+        <ExportableItem filename="tree-node-types.svg">
+          <table className="docs-table docs-table--striped">
+            <thead>
+              <tr>
+                <th>Class</th>
+                <th>Kind</th>
+                <th>Fields</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <code className="tree-badge tree-badge--internal">
+                    Internal
+                  </code>
+                </td>
+                <td>Non-terminal</td>
+                <td>
+                  <code>symbol: str</code>, <code>children: list</code>
+                </td>
+                <td>
+                  โหนด non-terminal ที่ถูก expand — เก็บ child nodes ตามลำดับ
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code className="tree-badge tree-badge--leaf">Leaf</code>
+                </td>
+                <td>Terminal</td>
+                <td>
+                  <code>token</code>, <code>btype: int|None</code>,{" "}
+                  <code>bval: int|None</code>
+                </td>
+                <td>
+                  Token ที่ match แล้ว — annotated ด้วย B-code pair;
+                  <code>None</code> หมายถึง syntactic-only (ไม่ emit)
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code className="tree-badge tree-badge--epsilon">
+                    Epsilon
+                  </code>
+                </td>
+                <td>Empty prod.</td>
+                <td>
+                  <code>symbol: str</code>
+                </td>
+                <td>Production ε — ไม่มี token ถูกใช้ ไม่มี B-code ถูก emit</td>
+              </tr>
+            </tbody>
+          </table>
+        </ExportableItem>
+
+        <h3 className="docs-sub">Example 1 — Assignment</h3>
+        <ExportableItem filename="tree-example-assign.svg">
+          <div className="ptree-example">
+            <pre className="ptree-example__code">{`10 A = 5\n20 STOP`}</pre>
+            <div className="ptree-example__diagram">
+              <FlowPreview tree={TREE_ASSIGN} />
+            </div>
+          </div>
+        </ExportableItem>
+
+        <h3 className="docs-sub">Example 2 — IF Statement</h3>
+        <ExportableItem filename="tree-example-if.svg">
+          <div className="ptree-example">
+            <pre className="ptree-example__code">{`10 IF A < B 30`}</pre>
+            <div className="ptree-example__diagram">
+              <FlowPreview tree={TREE_IF} height={320} />
+            </div>
+          </div>
+        </ExportableItem>
+
+        <h3 className="docs-sub">B-code Annotation บน Leaf</h3>
+        <p className="docs-note">
+          Semantic action เกิดขึ้น <strong>ระหว่าง parse</strong> โดย parser
+          annotate แต่ละ <code>Leaf</code> ด้วย B-code pair{" "}
+          <code>(btype, bval)</code> ทันที เพราะ B-code type
+          ที่ถูกต้องขึ้นอยู่กับ <strong>syntactic context</strong>
+        </p>
+        <ExportableItem filename="bcode-annotation-table.svg">
+          <table className="docs-table docs-table--striped">
+            <thead>
+              <tr>
+                <th>Context</th>
+                <th>Emit เป็น</th>
+                <th>หมายเหตุ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <code>CONST</code> หลัง <code>IF</code> หรือ <code>GOTO</code>
+                </td>
+                <td>
+                  <code>(BTYPE_GOTO, N)</code>
+                </td>
+                <td>jump target — ไม่ใช่ค่าคงที่</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>CONST</code> ใน expression
+                </td>
+                <td>
+                  <code>(BTYPE_CONST, N)</code>
+                </td>
+                <td>ค่าคงที่ตัวเลข</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>EQ</code> (<code>=</code>) ใน assignment
+                </td>
+                <td>
+                  <code>(BTYPE_OP, 4)</code>
+                </td>
+                <td>operator assign</td>
+              </tr>
+              <tr>
+                <td>
+                  Keywords <code>IF</code>, <code>GOTO</code>,{" "}
+                  <code>PRINT</code>
+                </td>
+                <td>
+                  <code>btype = None</code>
+                </td>
+                <td>syntactic only — ไม่ emit B-code</td>
+              </tr>
+            </tbody>
+          </table>
+        </ExportableItem>
+      </DocSection>
+
+      {/* ------------------------------------------------------------------ */}
       {/* B-code type codes                                                   */}
       {/* ------------------------------------------------------------------ */}
       <DocSection title="B-code Type Codes" filename="bcode-type-codes.svg">
@@ -922,6 +1074,204 @@ function TokenSet({ tokens }: { tokens: string[] }) {
     </span>
   );
 }
+
+function FlowPreview({
+  tree,
+  height = 420,
+}: {
+  tree: TreeJSON;
+  height?: number;
+}) {
+  const { nodes: initNodes, edges: initEdges } = useMemo(
+    () => treeToFlow(tree),
+    [tree],
+  );
+  const [nodes, , onNodesChange] = useNodesState(initNodes);
+  const [edges, , onEdgesChange] = useEdgesState(initEdges);
+
+  return (
+    <div style={{ height, width: "100%", borderRadius: 8, overflow: "hidden" }}>
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        nodeTypes={nodeTypes}
+        defaultEdgeOptions={{
+          style: { stroke: "var(--accent)", strokeWidth: 1.5 },
+        }}
+        fitView
+        fitViewOptions={{ padding: 0.2 }}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable={false}
+        panOnDrag={false}
+        zoomOnScroll={false}
+        zoomOnPinch={false}
+        zoomOnDoubleClick={false}
+        preventScrolling={false}
+        proOptions={{ hideAttribution: true }}
+      />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Static tree data for Parse Tree section
+// ---------------------------------------------------------------------------
+
+const TREE_ASSIGN: TreeJSON = {
+  type: "internal",
+  symbol: "program",
+  children: [
+    {
+      type: "internal",
+      symbol: "line",
+      children: [
+        { type: "leaf", kind: "LINE_NUM", value: "10", btype: 10, bval: 10 },
+        {
+          type: "internal",
+          symbol: "statement",
+          children: [
+            {
+              type: "internal",
+              symbol: "assignment",
+              children: [
+                { type: "leaf", kind: "ID", value: "A", btype: 11, bval: 1 },
+                { type: "leaf", kind: "EQ", value: "=", btype: 17, bval: 4 },
+                {
+                  type: "internal",
+                  symbol: "expr",
+                  children: [
+                    {
+                      type: "internal",
+                      symbol: "term",
+                      children: [
+                        {
+                          type: "leaf",
+                          kind: "CONST",
+                          value: "5",
+                          btype: 12,
+                          bval: 5,
+                        },
+                      ],
+                    },
+                    { type: "epsilon", symbol: "expr'" },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      type: "internal",
+      symbol: "line",
+      children: [
+        { type: "leaf", kind: "LINE_NUM", value: "20", btype: 10, bval: 20 },
+        {
+          type: "internal",
+          symbol: "statement",
+          children: [
+            {
+              type: "internal",
+              symbol: "stop_stmt",
+              children: [
+                {
+                  type: "leaf",
+                  kind: "STOP",
+                  value: "STOP",
+                  btype: 16,
+                  bval: 0,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+const TREE_IF: TreeJSON = {
+  type: "internal",
+  symbol: "program",
+  children: [
+    {
+      type: "internal",
+      symbol: "line",
+      children: [
+        { type: "leaf", kind: "LINE_NUM", value: "10", btype: 10, bval: 10 },
+        {
+          type: "internal",
+          symbol: "statement",
+          children: [
+            {
+              type: "internal",
+              symbol: "if_stmt",
+              children: [
+                { type: "leaf", kind: "IF", value: "IF", btype: 13, bval: 0 },
+                {
+                  type: "internal",
+                  symbol: "cond",
+                  children: [
+                    {
+                      type: "internal",
+                      symbol: "term",
+                      children: [
+                        {
+                          type: "leaf",
+                          kind: "ID",
+                          value: "A",
+                          btype: 11,
+                          bval: 1,
+                        },
+                      ],
+                    },
+                    {
+                      type: "internal",
+                      symbol: "cmpop",
+                      children: [
+                        {
+                          type: "leaf",
+                          kind: "LT",
+                          value: "<",
+                          btype: 17,
+                          bval: 3,
+                        },
+                      ],
+                    },
+                    {
+                      type: "internal",
+                      symbol: "term",
+                      children: [
+                        {
+                          type: "leaf",
+                          kind: "ID",
+                          value: "B",
+                          btype: 11,
+                          bval: 2,
+                        },
+                      ],
+                    },
+                  ],
+                },
+                {
+                  type: "leaf",
+                  kind: "CONST",
+                  value: "30",
+                  btype: 14,
+                  bval: 30,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
 
 // ---------------------------------------------------------------------------
 // Static data

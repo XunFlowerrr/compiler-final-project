@@ -1033,3 +1033,131 @@
 }
 [data-theme="dark"] .regex-pat,
 :root:not([data-theme="light"]) .regex-pat { color: #38bdf8; }
+
+/* ---------------------------------------------------------------------------
+   Parse Tree diagram (static, mirrors React Flow node styles)
+   --------------------------------------------------------------------------- */
+.ptree {
+  overflow-x: auto;
+  padding: 8px 4px;
+}
+
+/* Root wrap: column, centered */
+.ptree-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Box: reuses rf-node styles but without handles */
+.ptree-box {
+  position: relative;
+  cursor: default;
+  user-select: none;
+}
+
+/* Vertical stem from parent box down to children's horizontal bar */
+.ptree-stem {
+  width: 1.5px;
+  height: 18px;
+  background: color-mix(in srgb, var(--fg) 28%, transparent);
+  flex-shrink: 0;
+}
+
+/* Children container: relative for the horizontal bar pseudo-element */
+.ptree-children {
+  display: flex;
+  gap: 0;
+  position: relative;
+}
+
+/* Each child: column-centered, with connecting lines */
+.ptree-child-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 6px;
+}
+
+/* Horizontal bar spanning all siblings */
+.ptree-child-wrap::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: color-mix(in srgb, var(--fg) 28%, transparent);
+}
+/* First child: bar starts at center */
+.ptree-child-wrap:first-child::before { left: 50%; }
+/* Last child: bar ends at center */
+.ptree-child-wrap:last-child::before  { right: 50%; }
+/* Only child: no bar */
+.ptree-child-wrap:only-child::before  { display: none; }
+
+/* Vertical stub from bar down to child node */
+.ptree-child-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1.5px;
+  height: 18px;
+  background: color-mix(in srgb, var(--fg) 28%, transparent);
+}
+
+/* Spacer so child node sits below the stub */
+.ptree-child-wrap > .ptree-wrap {
+  margin-top: 18px;
+}
+
+/* Example layout: code snippet on the left, tree on the right */
+.ptree-example {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ptree-example__code {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  white-space: pre;
+  line-height: 1.6;
+}
+.ptree-example__diagram {
+  overflow-x: auto;
+}
+
+/* Node type badge chips (table column) */
+.tree-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.tree-badge--internal {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border: 1px solid var(--accent-border);
+}
+.tree-badge--leaf {
+  background: rgba(34, 197, 94, 0.12);
+  color: #166534;
+  border: 1px solid rgba(34, 197, 94, 0.45);
+}
+.tree-badge--epsilon {
+  background: rgba(251, 191, 36, 0.12);
+  color: #92400e;
+  border: 1px dashed rgba(251, 191, 36, 0.6);
+}
+[data-theme="dark"] .tree-badge--leaf,
+:root:not([data-theme="light"]) .tree-badge--leaf     { color: #4ade80; }
+[data-theme="dark"] .tree-badge--epsilon,
+:root:not([data-theme="light"]) .tree-badge--epsilon  { color: #fbbf24; }
