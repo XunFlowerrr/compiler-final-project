@@ -957,6 +957,136 @@ export default function Docs() {
           <code>0</code> หนึ่งตัว
         </p>
       </DocSection>
+
+      {/* ------------------------------------------------------------------ */}
+      {/* Interpreter — Fetch-Decode-Execute                                 */}
+      {/* ------------------------------------------------------------------ */}
+      <DocSection
+        title="Interpreter — Fetch-Decode-Execute"
+        filename="interpreter-overview.svg"
+      >
+        <p className="docs-note">
+          Interpreter รับ flat B-code array และ execute ด้วย{" "}
+          <strong>fetch-decode-execute loop</strong> โดย <code>pc</code> เดิน
+          step ละ 2 cells เพราะแต่ละ token เป็น pair <code>(type, val)</code>
+        </p>
+
+        {/* Runtime state */}
+        <h3 className="docs-sub">Runtime State</h3>
+        <ExportableItem filename="interpreter-state-table.svg">
+          <table className="docs-table docs-table--striped">
+            <thead>
+              <tr>
+                <th>Field</th>
+                <th>Type</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <code>pc</code>
+                </td>
+                <td>
+                  <code>int</code>
+                </td>
+                <td>
+                  Program counter — index ใน B-code array; เดิน +2 ต่อ token
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>mem[1..26]</code>
+                </td>
+                <td>
+                  <code>list[int]</code>
+                </td>
+                <td>ตัวแปร A(1)–Z(26) initialize ที่ 0 ทั้งหมด</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>line_map</code>
+                </td>
+                <td>
+                  <code>{"dict[int, int]"}</code>
+                </td>
+                <td>
+                  <code>{"{ line_number → pc_index }"}</code> สร้างจาก pre-scan
+                  ครั้งเดียวก่อน run — GOTO/IF jump ได้ใน O(1)
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </ExportableItem>
+
+        {/* Statement dispatch */}
+        <h3 className="docs-sub">Statement Dispatch</h3>
+        <ExportableItem filename="interpreter-dispatch-table.svg">
+          <table className="docs-table docs-table--striped">
+            <thead>
+              <tr>
+                <th>Type token</th>
+                <th>Statement</th>
+                <th>การทำงาน</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <code>#id</code>
+                </td>
+                <td>Assignment</td>
+                <td>
+                  อ่าน variable index, ข้าม <code>(#op,=)</code>, evaluate expr,
+                  เก็บใน <code>mem[v]</code>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>#if</code>
+                </td>
+                <td>IF</td>
+                <td>
+                  evaluate condition; ถ้า <strong>true</strong> →{" "}
+                  <code>pc = line_map[T]</code> (jump)
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>#print</code>
+                </td>
+                <td>PRINT</td>
+                <td>
+                  อ่าน operand (<code>#id</code> หรือ <code>#const</code>),
+                  append ค่าเป็น string ใน output list
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>#goto</code>
+                </td>
+                <td>GOTO</td>
+                <td>
+                  <code>pc = line_map[T]</code> – jump ไม่มีเงื่อนไข
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>#stop</code>
+                </td>
+                <td>STOP</td>
+                <td>break loop, return output list</td>
+              </tr>
+            </tbody>
+          </table>
+        </ExportableItem>
+
+        {/* Flow diagram */}
+        <h3 className="docs-sub">Flow Diagram</h3>
+        <ExportableItem filename="interpreter-flow-diagram.svg">
+          <InterpreterFlow />
+        </ExportableItem>
+      </DocSection>
     </div>
   );
 }
@@ -1102,6 +1232,273 @@ function FlowPreview({
         }}
         fitView
         fitViewOptions={{ padding: 0.2 }}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable={false}
+        panOnDrag={false}
+        zoomOnScroll={false}
+        zoomOnPinch={false}
+        zoomOnDoubleClick={false}
+        preventScrolling={false}
+        proOptions={{ hideAttribution: true }}
+      />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Interpreter flow diagram
+// ---------------------------------------------------------------------------
+
+const IFLOW_STYLE_MAIN = {
+  background: "var(--surface, #1e293b)",
+  color: "var(--fg, #e2e8f0)",
+  border: "1.5px solid var(--accent, #818cf8)",
+  borderRadius: 8,
+  fontSize: 11,
+  padding: "6px 10px",
+  width: 165,
+  textAlign: "center" as const,
+};
+
+const iflowNodes = [
+  {
+    id: "fetch",
+    position: { x: 50, y: 100 },
+    data: {
+      label: (
+        <div>
+          <strong>Fetch pair at pc</strong>
+          <br />
+          <code style={{ fontSize: 10 }}>(type, val)</code>
+          <br />
+          <code style={{ fontSize: 10 }}>pc += 2</code>
+        </div>
+      ),
+    },
+    style: IFLOW_STYLE_MAIN,
+  },
+  {
+    id: "dispatch",
+    position: { x: 50, y: 240 },
+    data: {
+      label: (
+        <div>
+          <strong>Dispatch</strong>
+          <br />
+          <span style={{ fontSize: 10, opacity: 0.7 }}>on next type at pc</span>
+        </div>
+      ),
+    },
+    style: { ...IFLOW_STYLE_MAIN, borderColor: "#64748b" },
+  },
+  {
+    id: "n_id",
+    position: { x: 290, y: 20 },
+    data: {
+      label: (
+        <div>
+          <code style={{ color: "#4ade80" }}>#id</code> — Assignment
+          <br />
+          <span style={{ fontSize: 10, opacity: 0.8 }}>
+            mem[v] = eval_expr()
+          </span>
+        </div>
+      ),
+    },
+    style: { ...IFLOW_STYLE_MAIN, width: 185, borderColor: "#4ade80" },
+  },
+  {
+    id: "n_if",
+    position: { x: 290, y: 120 },
+    data: {
+      label: (
+        <div>
+          <code style={{ color: "#60a5fa" }}>#if</code> — Condition
+          <br />
+          <span style={{ fontSize: 10, opacity: 0.8 }}>
+            true → pc = line_map[T]
+          </span>
+        </div>
+      ),
+    },
+    style: { ...IFLOW_STYLE_MAIN, width: 185, borderColor: "#60a5fa" },
+  },
+  {
+    id: "n_print",
+    position: { x: 290, y: 220 },
+    data: {
+      label: (
+        <div>
+          <code style={{ color: "#f59e0b" }}>#print</code> — Print
+          <br />
+          <span style={{ fontSize: 10, opacity: 0.8 }}>
+            append val to output[]
+          </span>
+        </div>
+      ),
+    },
+    style: { ...IFLOW_STYLE_MAIN, width: 185, borderColor: "#f59e0b" },
+  },
+  {
+    id: "n_goto",
+    position: { x: 290, y: 320 },
+    data: {
+      label: (
+        <div>
+          <code style={{ color: "#c084fc" }}>#goto</code> — Jump
+          <br />
+          <span style={{ fontSize: 10, opacity: 0.8 }}>pc = line_map[T]</span>
+        </div>
+      ),
+    },
+    style: { ...IFLOW_STYLE_MAIN, width: 185, borderColor: "#c084fc" },
+  },
+  {
+    id: "n_stop",
+    position: { x: 290, y: 420 },
+    data: {
+      label: (
+        <div>
+          <code style={{ color: "#f87171" }}>#stop</code> — Break
+          <br />
+          <span style={{ fontSize: 10, opacity: 0.8 }}>return output list</span>
+        </div>
+      ),
+    },
+    style: { ...IFLOW_STYLE_MAIN, width: 185, borderColor: "#f87171" },
+  },
+  {
+    id: "loop",
+    position: { x: -150, y: 240 },
+    data: {
+      label: (
+        <div style={{ fontSize: 10, opacity: 0.65 }}>
+          ↺ next statement
+          <br />
+          back to Fetch
+        </div>
+      ),
+    },
+    style: {
+      ...IFLOW_STYLE_MAIN,
+      width: 120,
+      borderStyle: "dashed" as const,
+      borderColor: "#475569",
+      background: "transparent",
+    },
+  },
+];
+
+const iflowEdges = [
+  {
+    id: "e1",
+    source: "fetch",
+    target: "dispatch",
+    style: { stroke: "var(--accent, #818cf8)", strokeWidth: 1.5 },
+  },
+  {
+    id: "e-id",
+    source: "dispatch",
+    target: "n_id",
+    label: "#id",
+    style: { stroke: "#4ade80", strokeWidth: 1.5 },
+    labelStyle: { fill: "#4ade80", fontSize: 10 },
+    labelBgStyle: { fill: "transparent" },
+  },
+  {
+    id: "e-if",
+    source: "dispatch",
+    target: "n_if",
+    label: "#if",
+    style: { stroke: "#60a5fa", strokeWidth: 1.5 },
+    labelStyle: { fill: "#60a5fa", fontSize: 10 },
+    labelBgStyle: { fill: "transparent" },
+  },
+  {
+    id: "e-print",
+    source: "dispatch",
+    target: "n_print",
+    label: "#print",
+    style: { stroke: "#f59e0b", strokeWidth: 1.5 },
+    labelStyle: { fill: "#f59e0b", fontSize: 10 },
+    labelBgStyle: { fill: "transparent" },
+  },
+  {
+    id: "e-goto",
+    source: "dispatch",
+    target: "n_goto",
+    label: "#goto",
+    style: { stroke: "#c084fc", strokeWidth: 1.5 },
+    labelStyle: { fill: "#c084fc", fontSize: 10 },
+    labelBgStyle: { fill: "transparent" },
+  },
+  {
+    id: "e-stop",
+    source: "dispatch",
+    target: "n_stop",
+    label: "#stop",
+    style: { stroke: "#f87171", strokeWidth: 1.5 },
+    labelStyle: { fill: "#f87171", fontSize: 10 },
+    labelBgStyle: { fill: "transparent" },
+  },
+  {
+    id: "lb-id",
+    source: "n_id",
+    target: "loop",
+    type: "smoothstep",
+    style: { stroke: "#475569", strokeDasharray: "4 2", strokeWidth: 1 },
+  },
+  {
+    id: "lb-if",
+    source: "n_if",
+    target: "loop",
+    type: "smoothstep",
+    style: { stroke: "#475569", strokeDasharray: "4 2", strokeWidth: 1 },
+  },
+  {
+    id: "lb-print",
+    source: "n_print",
+    target: "loop",
+    type: "smoothstep",
+    style: { stroke: "#475569", strokeDasharray: "4 2", strokeWidth: 1 },
+  },
+  {
+    id: "lb-goto",
+    source: "n_goto",
+    target: "loop",
+    type: "smoothstep",
+    style: { stroke: "#475569", strokeDasharray: "4 2", strokeWidth: 1 },
+  },
+  {
+    id: "lb-fetch",
+    source: "loop",
+    target: "fetch",
+    type: "smoothstep",
+    style: { stroke: "#475569", strokeDasharray: "4 2", strokeWidth: 1 },
+  },
+];
+
+function InterpreterFlow() {
+  const [nodes, , onNodesChange] = useNodesState(iflowNodes);
+  const [edges, , onEdgesChange] = useEdgesState(iflowEdges);
+
+  return (
+    <div
+      style={{
+        height: 530,
+        width: "100%",
+        borderRadius: 8,
+        overflow: "hidden",
+      }}
+    >
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        fitView
+        fitViewOptions={{ padding: 0.15 }}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}
