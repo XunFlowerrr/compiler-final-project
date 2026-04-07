@@ -4,7 +4,12 @@
 // ---------------------------------------------------------------------------
 
 import { useMemo, useRef, useState } from "react";
-import { ReactFlow, useNodesState, useEdgesState } from "@xyflow/react";
+import {
+  ReactFlow,
+  useNodesState,
+  useEdgesState,
+  getViewportForBounds,
+} from "@xyflow/react";
 import { toPng, toSvg } from "html-to-image";
 import { nodeTypes, treeToFlow, type TreeJSON } from "./treeFlow";
 
@@ -95,10 +100,69 @@ function ExportableItem({
     if (!ref.current) return;
     setExporting(fmt);
     try {
-      const url =
-        fmt === "svg"
-          ? await toSvg(ref.current, { cacheBust: true })
-          : await toPng(ref.current, { cacheBust: true, pixelRatio: 2 });
+      // If there is a ReactFlow inside, use the App-style viewport export so
+      // overflow:hidden on the container never clips nodes.
+      const viewportEl = ref.current.querySelector<HTMLElement>(
+        ".react-flow__viewport",
+      );
+
+      let url: string;
+
+      if (viewportEl) {
+        const nodeEls = Array.from(
+          ref.current.querySelectorAll<HTMLElement>(".react-flow__node"),
+        );
+        let minX = Infinity,
+          minY = Infinity,
+          maxX = -Infinity,
+          maxY = -Infinity;
+        nodeEls.forEach((el) => {
+          const m = el.style.transform.match(
+            /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/,
+          );
+          if (!m) return;
+          const nx = parseFloat(m[1]);
+          const ny = parseFloat(m[2]);
+          minX = Math.min(minX, nx);
+          minY = Math.min(minY, ny);
+          maxX = Math.max(maxX, nx + (el.offsetWidth || 0));
+          maxY = Math.max(maxY, ny + (el.offsetHeight || 0));
+        });
+
+        const EXPORT_W = Math.max(600, Math.ceil(maxX - minX + 120));
+        const EXPORT_H = Math.max(300, Math.ceil(maxY - minY + 120));
+        const bounds = {
+          x: minX,
+          y: minY,
+          width: maxX - minX,
+          height: maxY - minY,
+        };
+        const {
+          x: tx,
+          y: ty,
+          zoom,
+        } = getViewportForBounds(bounds, EXPORT_W, EXPORT_H, 0.1, 2, 0.08);
+        const opts = {
+          cacheBust: true,
+          width: EXPORT_W,
+          height: EXPORT_H,
+          style: {
+            width: `${EXPORT_W}px`,
+            height: `${EXPORT_H}px`,
+            transform: `translate(${tx}px, ${ty}px) scale(${zoom})`,
+          },
+        };
+        url =
+          fmt === "svg"
+            ? await toSvg(viewportEl, opts)
+            : await toPng(viewportEl, { ...opts, pixelRatio: 2 });
+      } else {
+        url =
+          fmt === "svg"
+            ? await toSvg(ref.current, { cacheBust: true })
+            : await toPng(ref.current, { cacheBust: true, pixelRatio: 2 });
+      }
+
       const a = document.createElement("a");
       a.href = url;
       a.download =
