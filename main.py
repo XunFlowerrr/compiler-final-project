@@ -43,19 +43,24 @@ def main() -> None:
         args.remove('--tree')
 
     if not args:
-        print('Usage: python main.py [--tree] [--dump-tree] [--run] <source.bas> [output.txt]', file=sys.stderr)
-        print('  --tree        build an explicit parse tree before emitting B-code', file=sys.stderr)
-        print('  --dump-tree   print the parse tree as JSON (for the graph visualizer)', file=sys.stderr)
-        print('  --run         compile then interpret: run the program and print its output', file=sys.stderr)
-        sys.exit(1)
-
-    source_path = args[0]
-    try:
-        with open(source_path, 'r') as f:
-            source = f.read()
-    except FileNotFoundError:
-        print(f'Error: file not found: {source_path}', file=sys.stderr)
-        sys.exit(1)
+        # No file argument — read from stdin if it is a pipe/redirect
+        if not sys.stdin.isatty():
+            source_path = None
+            source = sys.stdin.read()
+        else:
+            print('Usage: python main.py [--tree] [--dump-tree] [--run] <source.bas> [output.txt]', file=sys.stderr)
+            print('  --tree        build an explicit parse tree before emitting B-code', file=sys.stderr)
+            print('  --dump-tree   print the parse tree as JSON (for the graph visualizer)', file=sys.stderr)
+            print('  --run         compile then interpret: run the program and print its output', file=sys.stderr)
+            sys.exit(1)
+    else:
+        source_path = args[0]
+        try:
+            with open(source_path, 'r') as f:
+                source = f.read()
+        except FileNotFoundError:
+            print(f'Error: file not found: {source_path}', file=sys.stderr)
+            sys.exit(1)
 
     if dump_tree:
         try:

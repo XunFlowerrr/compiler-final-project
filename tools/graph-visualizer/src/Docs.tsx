@@ -941,48 +941,157 @@ export default function Docs() {
           <table className="docs-table docs-table--striped">
             <thead>
               <tr>
-                <th>Context</th>
+                <th>Token</th>
+                <th>Context ใน Grammar</th>
                 <th>Emit เป็น</th>
-                <th>หมายเหตุ</th>
+                <th>Value</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td>
-                  <code>CONST</code> หลัง <code>IF</code> หรือ <code>GOTO</code>
+                  <code>LINE_NUM</code>
+                </td>
+                <td>ต้นบรรทัดทุกบรรทัด</td>
+                <td>
+                  <code>(BTYPE_LINE, N)</code>
+                </td>
+                <td>หมายเลขบรรทัด 1–1000</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>ID</code>
+                </td>
+                <td>ทุกตำแหน่ง (assignment lhs, expr, print, cond)</td>
+                <td>
+                  <code>(BTYPE_ID, ref)</code>
+                </td>
+                <td>index A=1 … Z=26</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>CONST</code>
+                </td>
+                <td>ใน expression / cond</td>
+                <td>
+                  <code>(BTYPE_CONST, N)</code>
+                </td>
+                <td>ค่าคงที่ 0–100</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>CONST</code>
+                </td>
+                <td>
+                  หลัง <code>IF</code> (jump target)
                 </td>
                 <td>
                   <code>(BTYPE_GOTO, N)</code>
                 </td>
-                <td>jump target — ไม่ใช่ค่าคงที่</td>
+                <td>หมายเลขบรรทัดปลายทาง</td>
               </tr>
               <tr>
                 <td>
-                  <code>CONST</code> ใน expression
+                  <code>EQ</code> (<code>=</code>)
                 </td>
-                <td>
-                  <code>(BTYPE_CONST, N)</code>
-                </td>
-                <td>ค่าคงที่ตัวเลข</td>
-              </tr>
-              <tr>
-                <td>
-                  <code>EQ</code> (<code>=</code>) ใน assignment
-                </td>
+                <td>ใน assignment</td>
                 <td>
                   <code>(BTYPE_OP, 4)</code>
                 </td>
-                <td>operator assign</td>
+                <td>
+                  op code 4 = <code>=</code>
+                </td>
               </tr>
               <tr>
                 <td>
-                  Keywords <code>IF</code>, <code>GOTO</code>,{" "}
+                  <code>PLUS</code> (<code>+</code>)
+                </td>
+                <td>addop</td>
+                <td>
+                  <code>(BTYPE_OP, 1)</code>
+                </td>
+                <td>
+                  op code 1 = <code>+</code>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>MINUS</code> (<code>-</code>)
+                </td>
+                <td>addop</td>
+                <td>
+                  <code>(BTYPE_OP, 2)</code>
+                </td>
+                <td>
+                  op code 2 = <code>-</code>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>LT</code> (<code>&lt;</code>)
+                </td>
+                <td>cmpop</td>
+                <td>
+                  <code>(BTYPE_OP, 3)</code>
+                </td>
+                <td>
+                  op code 3 = <code>&lt;</code>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>EQ</code> (<code>=</code>)
+                </td>
+                <td>cmpop</td>
+                <td>
+                  <code>(BTYPE_OP, 4)</code>
+                </td>
+                <td>
+                  op code 4 = <code>=</code>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>IF</code>
+                </td>
+                <td>if_stmt</td>
+                <td>
+                  <code>(BTYPE_IF, 0)</code>
+                </td>
+                <td>value 0 (marker)</td>
+              </tr>
+              <tr>
+                <td>
                   <code>PRINT</code>
                 </td>
+                <td>print_stmt</td>
+                <td>
+                  <code>(BTYPE_PRINT, 0)</code>
+                </td>
+                <td>value 0 (marker)</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>STOP</code>
+                </td>
+                <td>stop_stmt</td>
+                <td>
+                  <code>(BTYPE_STOP, 0)</code>
+                </td>
+                <td>value 0 (marker)</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>GOTO</code>
+                </td>
+                <td>goto_stmt keyword</td>
                 <td>
                   <code>btype = None</code>
                 </td>
-                <td>syntactic only — ไม่ emit B-code</td>
+                <td>
+                  syntactic only — ไม่ emit; CONST ถัดไป emit เป็น{" "}
+                  <code>(BTYPE_GOTO, N)</code>
+                </td>
               </tr>
             </tbody>
           </table>

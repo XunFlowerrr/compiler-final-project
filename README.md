@@ -3,8 +3,11 @@
 ## Use the pre-built binary (macOS ARM64, no Python needed)
 
 ```bash
-./retrobasic examples/print1-10.bas # สำหรับ compile เป็น B-code
-./retrobasic --run examples/fibonacci.bas # สำหรับ compile และ run interpreter
+./retrobasic examples/print1-10.bas          # สำหรับ compile เป็น B-code
+./retrobasic --run examples/fibonacci.bas    # สำหรับ compile และ run interpreter
+
+cat examples/print1-10.bas | ./retrobasic            # อ่านจาก stdin
+cat examples/fibonacci.bas | ./retrobasic --run      # stdin + run
 ```
 
 6633104921 Tanit Yodsirawong
@@ -73,6 +76,10 @@ uv run main.py examples/fibonacci.bas output.txt
 
 # compile and run the output immediately
 uv run main.py --run examples/sum1-10.bas
+
+# pipe source from stdin
+cat examples/print1-10.bas | uv run main.py
+cat examples/fibonacci.bas | uv run main.py --run
 ```
 
 ### Use the pre-built binary (macOS ARM64, no Python needed)
@@ -80,6 +87,9 @@ uv run main.py --run examples/sum1-10.bas
 ```bash
 ./dist/retrobasic examples/print1-10.bas
 ./dist/retrobasic --run examples/fibonacci.bas
+
+# stdin also works with the binary
+cat examples/fibonacci.bas | ./dist/retrobasic --run
 ```
 
 ---
@@ -88,6 +98,7 @@ uv run main.py --run examples/sum1-10.bas
 
 ```
 uv run main.py [options] <source.bas> [output.txt]
+cat <source.bas> | uv run main.py [options]
 ```
 
 | Option | Description |
@@ -96,6 +107,10 @@ uv run main.py [options] <source.bas> [output.txt]
 | `--run` | Compile and immediately interpret — prints the program's output |
 | `--dump-tree` | Print the annotated parse tree as JSON (for the graph visualizer) |
 | `--tree` | Force tree-based parser (default when `--dump-tree` is used) |
+
+**Stdin support:** when no file argument is given and input is piped, the compiler reads from stdin.
+All options (`--run`, `--dump-tree`, `--tree`) work the same way.
+If called interactively with no arguments, usage help is printed and the program exits.
 
 ---
 
